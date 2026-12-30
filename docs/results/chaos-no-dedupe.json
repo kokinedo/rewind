@@ -1,0 +1,164 @@
+{
+  "platform": "windows/amd64",
+  "started_at": "2026-12-30T03:11:17.5482358Z",
+  "seed": 42,
+  "duration_ms": 171620,
+  "dedupe": false,
+  "workers": 6,
+  "slots_per_worker": 4,
+  "lease_ttl_ms": 1500,
+  "runs_submitted": 1500,
+  "forks_created": 150,
+  "runs_completed": 1650,
+  "runs_failed": 0,
+  "runs_unfinished": 0,
+  "journal_entries": 18244,
+  "external_tool_steps": 3048,
+  "local_tool_steps": 2284,
+  "worker_kills": 282,
+  "kills_while_holding_a_run": 199,
+  "run_leases_orphaned_by_kills": 799,
+  "lease_takeovers": 1199,
+  "worker_stalls": 204,
+  "fenced_writes_rejected": 258,
+  "step_retries": 223,
+  "effect_records": 3355,
+  "effect_deliveries": 3355,
+  "redeliveries_absorbed_by_dedupe": 0,
+  "keys_delivered_more_than_once": 0,
+  "duplicate_effects": 307,
+  "local_effect_rows": 2284,
+  "violations": [
+    {
+      "rule": "effect-exactly-once",
+      "run_id": "fork-0012",
+      "detail": "entry 11 (email.send, key rw_724de75375ae166d141be739) has 2 effect records, want 1"
+    },
+    {
+      "rule": "effect-exactly-once",
+      "run_id": "fork-0018",
+      "detail": "entry 11 (email.send, key rw_923ef3735f034f4ecceee462) has 2 effect records, want 1"
+    },
+    {
+      "rule": "effect-exactly-once",
+      "run_id": "fork-0038",
+      "detail": "entry 11 (email.send, key rw_588f50de8f09c6c3a657936d) has 2 effect records, want 1"
+    },
+    {
+      "rule": "effect-exactly-once",
+      "run_id": "fork-0043",
+      "detail": "entry 11 (email.send, key rw_dab0a87429dead8dc6be7a87) has 2 effect records, want 1"
+    },
+    {
+      "rule": "effect-exactly-once",
+      "run_id": "fork-0062",
+      "detail": "entry 7 (payments.refund, key rw_89d8fab5e12cd04aa9ceb66c) has 2 effect records, want 1"
+    },
+    {
+      "rule": "effect-exactly-once",
+      "run_id": "fork-0074",
+      "detail": "entry 7 (email.send, key rw_ab6806de354d4ec42608b5be) has 2 effect records, want 1"
+    },
+    {
+      "rule": "effect-exactly-once",
+      "run_id": "fork-0086",
+      "detail": "entry 5 (payments.refund, key rw_c707642cf50ee264eb7d24ae) has 3 effect records, want 1"
+    },
+    {
+      "rule": "effect-exactly-once",
+      "run_id": "fork-0097",
+      "detail": "entry 5 (email.send, key rw_cc8525a052add1da9a8264df) has 2 effect records, want 1"
+    },
+    {
+      "rule": "effect-exactly-once",
+      "run_id": "fork-0102",
+      "detail": "entry 7 (payments.refund, key rw_0099f616c6b3562e893ccddf) has 2 effect records, want 1"
+    },
+    {
+      "rule": "effect-exactly-once",
+      "run_id": "fork-0102",
+      "detail": "entry 9 (email.send, key rw_6150e1ba43add2a34483a0c2) has 2 effect records, want 1"
+    },
+    {
+      "rule": "effect-exactly-once",
+      "run_id": "fork-0107",
+      "detail": "entry 3 (payments.refund, key rw_e1debd64c629c5bcd57510f7) has 3 effect records, want 1"
+    },
+    {
+      "rule": "effect-exactly-once",
+      "run_id": "fork-0122",
+      "detail": "entry 5 (email.send, key rw_f14f63a1b92659cf8bdc4ffd) has 2 effect records, want 1"
+    },
+    {
+      "rule": "effect-exactly-once",
+      "run_id": "fork-0145",
+      "detail": "entry 11 (email.send, key rw_4783a59ace46afe4a83f46f5) has 2 effect records, want 1"
+    },
+    {
+      "rule": "effect-exactly-once",
+      "run_id": "run-0025",
+      "detail": "entry 7 (payments.refund, key rw_48469bb579f70ac6c8c70db2) has 2 effect records, want 1"
+    },
+    {
+      "rule": "effect-exactly-once",
+      "run_id": "run-0040",
+      "detail": "entry 7 (payments.refund, key rw_88fcbeffd8473d58dd3efbe0) has 2 effect records, want 1"
+    },
+    {
+      "rule": "effect-exactly-once",
+      "run_id": "run-0052",
+      "detail": "entry 5 (email.send, key rw_44ab8fbc5fe4e2f9ad9ef225) has 2 effect records, want 1"
+    },
+    {
+      "rule": "effect-exactly-once",
+      "run_id": "run-0054",
+      "detail": "entry 5 (email.send, key rw_caffe4314280719e7be238e7) has 2 effect records, want 1"
+    },
+    {
+      "rule": "effect-exactly-once",
+      "run_id": "run-0072",
+      "detail": "entry 11 (email.send, key rw_e4d40093ff84ffa2ad0352a0) has 2 effect records, want 1"
+    },
+    {
+      "rule": "effect-exactly-once",
+      "run_id": "run-0086",
+      "detail": "entry 11 (email.send, key rw_c66563a8dde4b0bd20d8ea53) has 2 effect records, want 1"
+    },
+    {
+      "rule": "effect-exactly-once",
+      "run_id": "run-0088",
+      "detail": "entry 3 (payments.refund, key rw_27156cb495f2341fae3c3d9b) has 2 effect records, want 1"
+    },
+    {
+      "rule": "effect-exactly-once",
+      "run_id": "run-0106",
+      "detail": "entry 3 (payments.refund, key rw_efebd22990216d275568aff4) has 2 effect records, want 1"
+    },
+    {
+      "rule": "effect-exactly-once",
+      "run_id": "run-0107",
+      "detail": "entry 3 (payments.refund, key rw_d810fd2300641a1052301480) has 2 effect records, want 1"
+    },
+    {
+      "rule": "effect-exactly-once",
+      "run_id": "run-0108",
+      "detail": "entry 3 (payments.refund, key rw_8ec6e946d6b4154f8a52162a) has 2 effect records, want 1"
+    },
+    {
+      "rule": "effect-exactly-once",
+      "run_id": "run-0142",
+      "detail": "entry 11 (email.send, key rw_f37ebe36b37f9d2d1b04c918) has 2 effect records, want 1"
+    },
+    {
+      "rule": "effect-exactly-once",
+      "run_id": "run-0146",
+      "detail": "entry 11 (email.send, key rw_7ed1da399c8529f1da6c6508) has 2 effect records, want 1"
+    }
+  ],
+  "violation_count": 557,
+  "violations_by_rule": {
+    "effect-exactly-once": 278,
+    "effect-no-duplicates": 278,
+    "money-conserved": 1
+  }
+}

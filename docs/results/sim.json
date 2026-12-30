@@ -1,0 +1,32 @@
+{
+  "platform": "windows/amd64",
+  "first_seed": 1,
+  "seeds": 100000,
+  "failed_seeds": [],
+  "elapsed_ms": 158318,
+  "totals": {
+    "runs": 848104,
+    "forks": 198182,
+    "workers": 350165,
+    "scheduler_steps": 198337450,
+    "virtual_ms": 1523136042,
+    "entries_committed": 9053582,
+    "crashes": 712845,
+    "freezes": 262662,
+    "takeovers": 549201,
+    "store_faults": 1998344,
+    "commit_then_error": 136899,
+    "model_faults": 221790,
+    "effect_requests_lost": 114723,
+    "effect_responses_lost": 105138,
+    "effect_duplicate_deliveries": 87294,
+    "effect_late_duplicate_deliveries": 87697,
+    "effect_deliveries": 1853384,
+    "effects_applied": 1503885,
+    "effects_deduped": 349499,
+    "stale_writes_attempted": 53868,
+    "stale_writes_rejected": 53868,
+    "tool_executions": 4600473,
+    "model_calls": 5354834
+  }
+}
