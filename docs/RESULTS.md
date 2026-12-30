@@ -64,7 +64,23 @@ Problems found by other means, for completeness: a test fixture broke when I wid
 - It runs against `memstore`, not Postgres. `internal/store/storetest` is one conformance suite that both stores must pass (12 cases, including concurrent acquire and an owner racing a zombie to commit the same step), but equivalence is tested, not proven. Postgres-specific behaviour is covered by the chaos test below.
 - It does not exercise the `Fail` path (step limit, invalid model output) or permanent tool errors. Those have unit tests only.
 - The model in the simulator is deterministic. Nondeterministic models are covered by argument (only journaled answers are used), not by simulation.
-- The race detector needs cgo, which this machine does not have, so `go test -race` was **not run**. CI is configured to run it on Linux; that workflow has never executed.
+- The race detector was not run during development, because it needs cgo and the development machine has none. See the next section for what it found once it ran.
+
+### Race detector
+
+The first CI run (Linux, `go test -race`) failed with two data races, both the same bug in `internal/supervisor`, the package that starts and kills worker processes. `StopAll` killed the children and then polled `cmd.ProcessState` to see whether they had been reaped, while the goroutine that owns each child was writing that field inside `cmd.Wait`. The bug was in the supervisor itself, not in its tests. The tests `TestKillAndRestart` and `TestNoRestartWithoutPolicy` only exposed it by calling `StopAll`. Its practical effect was limited to shutdown: `StopAll` could return before or after a child was reaped based on an unsynchronized read.
+
+The fix: each started process gets a channel that its waiting goroutine closes after `cmd.Wait` returns, and `StopAll` waits on those channels with a three second limit. Nothing outside the waiting goroutine reads `ProcessState` any more.
+
+Reproduced and verified in a `golang:1.24` Linux container against the same Postgres:
+
+| Command | Result |
+|---|---|
+| `go test -race -count=1 ./internal/supervisor` before the fix | 2 data races, 2 tests failed |
+| `go test -race -count=30 ./internal/supervisor` after the fix | pass |
+| `go test -race -count=1 ./...` after the fix, Postgres required, 300 simulator seeds, e2e and chaos included | all 9 test packages pass, 0 races reported |
+
+Limits of this: the race detector only sees the interleavings that happen to occur, and it instruments the test binaries. The worker and effect-service processes that the e2e and chaos tests spawn are ordinary builds, so races inside a spawned worker would not be reported there. The same engine and store code does run under `-race` in the unit, conformance and simulator tests.
 
 ## 2. Chaos test with real processes
 

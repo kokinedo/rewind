@@ -44,7 +44,7 @@ jobs:
         env:
           REWIND_SIM_SEEDS: "300"
       - name: real-process end-to-end and chaos tests
-        run: go test -count=1 -v ./internal/e2e
+        run: go test -race -count=1 -v ./internal/e2e
       - name: simulator, 5000 seeds
         run: go run ./cmd/rewind sim --seeds 5000
       - name: demo bundle makes no network requests and is under 3 MB

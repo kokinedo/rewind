@@ -63,7 +63,7 @@ A customer asks for $184.00 back for a damaged order. The agent has seven tools:
 ```sh
 go test ./...                              # unit, store conformance (memory and Postgres), simulator, real-process e2e and chaos
 bin/rewind sim --seeds 10000               # deterministic simulation
-bin/rewind sim --seed 17 --bug no-fencing -v   # replay one seed, with a bug injected, and print its trace
+bin/rewind sim --seed 30 --bug no-fencing -v   # replay one seed, with a bug injected, and print its trace
 bin/rewind chaos --runs 400                # kill real worker processes against real Postgres
 bin/rewind chaos --runs 400 --no-dedupe    # negative control: duplicates appear
 ```

@@ -41,7 +41,7 @@ The simulator found no bugs in the engine. I did not expect that and I do not ha
 - Exactly once for external effects depends on the receiver deduplicating, forever. A real API with a 24 hour key window breaks that for runs stuck longer.
 - A fork does not undo or isolate real side effects.
 - The simulator's store is not Postgres. The conformance suite narrows that gap but does not close it.
-- The race detector needs cgo, which I did not have on this machine, and the CI workflow that would run it has never executed.
+- I built this without the race detector, because it needs cgo and my machine had none. The first CI run under `-race` failed: the supervisor's `StopAll` read `cmd.ProcessState` while another goroutine was still inside `cmd.Wait`. That is fixed, and the whole suite now passes under `-race`, but the worker processes that the chaos test spawns are not race builds.
 - No Postgres failover, no network partitions, one machine, tested on Windows only.
 - A step that fails transiently is retried forever. There is no dead letter state.
 - One hard-coded agent, no authentication, no tenancy. The scripted models are scripts. A real model works through the local `claude` CLI, but I ran that once.

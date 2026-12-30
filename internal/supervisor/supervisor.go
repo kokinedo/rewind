@@ -33,6 +33,9 @@ type proc struct {
 	cmd   *exec.Cmd
 	stdin io.WriteCloser
 	gen   int
+	// done is closed once cmd.Wait has returned for the current generation.
+	// Nothing outside the waiting goroutine may read cmd.ProcessState.
+	done chan struct{}
 }
 
 // Supervisor owns a set of child processes of one binary.
@@ -104,14 +107,16 @@ func (s *Supervisor) startLocked(p *proc) error {
 	p.gen++
 	p.info.PID, p.info.State, p.info.StartedAt = cmd.Process.Pid, "running", time.Now()
 	p.info.Starts++
-	gen := p.gen
-	go s.wait(p, cmd, gen)
+	gen, done := p.gen, make(chan struct{})
+	p.done = done
+	go s.wait(p, cmd, gen, done)
 	go s.emit("started", p.info.ID)
 	return nil
 }
 
-func (s *Supervisor) wait(p *proc, cmd *exec.Cmd, gen int) {
+func (s *Supervisor) wait(p *proc, cmd *exec.Cmd, gen int, done chan struct{}) {
 	_ = cmd.Wait()
+	close(done)
 	s.mu.Lock()
 	if p.gen != gen {
 		s.mu.Unlock()
@@ -188,19 +193,23 @@ func (s *Supervisor) List() []Info {
 func (s *Supervisor) StopAll() {
 	s.mu.Lock()
 	s.stopped = true
-	var cmds []*exec.Cmd
+	var dones []chan struct{}
 	for _, p := range s.procs {
 		if p.info.State == "running" {
 			p.info.State = "stopped"
 			_ = p.cmd.Process.Kill()
-			cmds = append(cmds, p.cmd)
+			dones = append(dones, p.done)
 		}
 	}
 	s.mu.Unlock()
-	deadline := time.Now().Add(3 * time.Second)
-	for _, c := range cmds {
-		for c.ProcessState == nil && time.Now().Before(deadline) {
-			time.Sleep(10 * time.Millisecond)
+	// Wait for the children to be reaped, but not forever.
+	deadline := time.NewTimer(3 * time.Second)
+	defer deadline.Stop()
+	for _, d := range dones {
+		select {
+		case <-d:
+		case <-deadline.C:
+			return
 		}
 	}
 }
