@@ -1,0 +1,2892 @@
+{
+ "meta": {
+  "recorded_at": "2026-12-30T03:01:18Z",
+  "platform": "windows/amd64",
+  "go_version": "go1.24.4",
+  "commit": "91bc39d",
+  "postgres": "16.12",
+  "workers": 3,
+  "lease_ttl_ms": 3000,
+  "hold_tool": "payments.refund",
+  "hold_ms": 1500,
+  "notes": [
+   "Recorded from a real execution: 3 worker OS processes, Postgres, and the effect service as a separate process with its own database.",
+   "The worker was killed with os.Process.Kill through the admin API while it was inside the payments.refund step.",
+   "Workers were started with --hold-tool payments.refund --hold-for 1.5s, which widens the gap between the effect being applied and the step being journaled so the kill lands inside it. Nothing else is staged.",
+   "The scripted models were slowed to 350-900ms per call so steps take visible time."
+  ],
+  "tools": [
+   {
+    "name": "email.send",
+    "description": "Queue an email to the customer through the mail service.",
+    "effect": "external",
+    "args_example": "{\"to\":\"cus_ada\",\"subject\":\"Your refund\",\"body\":\"...\"}"
+   },
+   {
+    "name": "ledger.post",
+    "description": "Post an entry to the internal ledger (same database as the journal).",
+    "effect": "local",
+    "args_example": "{\"account\":\"refunds\",\"amount_cents\":10000,\"memo\":\"refund ord_7731\",\"ref\":\"re_...\"}"
+   },
+   {
+    "name": "orders.lookup",
+    "description": "Fetch an order by ID.",
+    "effect": "pure",
+    "args_example": "{\"order_id\":\"ord_7731\",\"customer\":\"cus_ada\"}"
+   },
+   {
+    "name": "payments.refund",
+    "description": "Issue a refund through the payments service. Moves money.",
+    "effect": "external",
+    "args_example": "{\"order_id\":\"ord_7731\",\"customer\":\"cus_ada\",\"amount_cents\":10000,\"reason\":\"arrived damaged\"}"
+   },
+   {
+    "name": "policy.check",
+    "description": "Evaluate the refund policy for an order.",
+    "effect": "pure",
+    "args_example": "{\"reason\":\"arrived damaged\",\"total_cents\":18400,\"delivered_days_ago\":6,\"requested_cents\":18400}"
+   },
+   {
+    "name": "risk.score",
+    "description": "Score refund-abuse risk for a customer (0-100).",
+    "effect": "pure",
+    "args_example": "{\"customer\":\"cus_ada\"}"
+   },
+   {
+    "name": "ticket.update",
+    "description": "Set the support ticket status (same database as the journal).",
+    "effect": "local",
+    "args_example": "{\"ticket\":\"T-1042\",\"status\":\"resolved\",\"note\":\"...\"}"
+   }
+  ],
+  "invariants": {
+   "rules_checked": 13,
+   "violations": 0
+  }
+ },
+ "root": "run_original",
+ "runs": [
+  {
+   "label": "Original run · careful",
+   "blurb": "A $184.00 refund request. The careful model checks policy and risk, refunds the $100.00 it is allowed to, and escalates the rest.",
+   "run": {
+    "id": "run_original",
+    "agent": "refund",
+    "model": "careful",
+    "seed": 1,
+    "input": {
+     "reason": "arrived damaged",
+     "ticket": "T-1042",
+     "customer": "cus_ada",
+     "order_id": "ord_1977",
+     "requested_cents": 18400
+    },
+    "status": "completed",
+    "output": {
+     "model": "careful",
+     "decision": "escalated",
+     "risk_checked": true,
+     "ledger_posted": true,
+     "refunded_cents": 10000,
+     "pending_review_cents": 8400
+    },
+    "fork_seq": 0,
+    "next_seq": 15,
+    "lease_expires_at": "0001-01-01T00:00:00Z",
+    "fence": 2,
+    "created_at": "2026-12-29T22:00:54.852303-05:00",
+    "updated_at": "2026-12-29T22:01:06.67225-05:00",
+    "completed_at": "2026-12-29T22:01:06.67225-05:00"
+   },
+   "journal": [
+    {
+     "run_id": "run_original",
+     "seq": 0,
+     "kind": "model",
+     "name": "careful",
+     "request": {
+      "model": "careful",
+      "history_len": 0,
+      "input_digest": "a91853e8a3b3"
+     },
+     "result": {
+      "args": {
+       "customer": "cus_ada",
+       "order_id": "ord_1977"
+      },
+      "tool": "orders.lookup",
+      "thought": "I need the order record first."
+     },
+     "worker_id": "w1",
+     "fence": 1,
+     "committed_at": "2026-12-29T22:00:55.546797-05:00"
+    },
+    {
+     "run_id": "run_original",
+     "seq": 1,
+     "kind": "tool",
+     "name": "orders.lookup",
+     "request": {
+      "args": {
+       "customer": "cus_ada",
+       "order_id": "ord_1977"
+      },
+      "tool": "orders.lookup"
+     },
+     "result": {
+      "items": [
+       {
+        "sku": "KB-87",
+        "name": "Mechanical keyboard",
+        "price_cents": 12900
+       },
+       {
+        "sku": "MS-12",
+        "name": "Wireless mouse",
+        "price_cents": 5500
+       }
+      ],
+      "customer": "cus_ada",
+      "order_id": "ord_1977",
+      "total_cents": 18400,
+      "delivered_days_ago": 6
+     },
+     "idem_key": "rw_a4c075186183e911a3ec5e04",
+     "worker_id": "w1",
+     "fence": 1,
+     "committed_at": "2026-12-29T22:00:55.642885-05:00"
+    },
+    {
+     "run_id": "run_original",
+     "seq": 2,
+     "kind": "model",
+     "name": "careful",
+     "request": {
+      "model": "careful",
+      "history_len": 2,
+      "input_digest": "a91853e8a3b3"
+     },
+     "result": {
+      "args": {
+       "reason": "arrived damaged",
+       "total_cents": 18400,
+       "requested_cents": 18400,
+       "delivered_days_ago": 6
+      },
+      "tool": "policy.check",
+      "thought": "Order total is $184.00, delivered 6 days ago. Check what the refund policy allows for \"arrived damaged\"."
+     },
+     "worker_id": "w1",
+     "fence": 1,
+     "committed_at": "2026-12-29T22:00:56.232201-05:00"
+    },
+    {
+     "run_id": "run_original",
+     "seq": 3,
+     "kind": "tool",
+     "name": "policy.check",
+     "request": {
+      "args": {
+       "reason": "arrived damaged",
+       "total_cents": 18400,
+       "requested_cents": 18400,
+       "delivered_days_ago": 6
+      },
+      "tool": "policy.check"
+     },
+     "result": {
+      "rule": "refunds within 30 days of delivery; amounts over $100.00 need human approval",
+      "eligible": true,
+      "window_days": 30,
+      "max_refund_cents": 18400,
+      "auto_approve_limit_cents": 10000
+     },
+     "idem_key": "rw_6045bd8b49130bc9d30debc6",
+     "worker_id": "w1",
+     "fence": 1,
+     "committed_at": "2026-12-29T22:00:56.24794-05:00"
+    },
+    {
+     "run_id": "run_original",
+     "seq": 4,
+     "kind": "model",
+     "name": "careful",
+     "request": {
+      "model": "careful",
+      "history_len": 4,
+      "input_digest": "a91853e8a3b3"
+     },
+     "result": {
+      "args": {
+       "customer": "cus_ada"
+      },
+      "tool": "risk.score",
+      "thought": "Policy allows it. Before moving money, check this customer for refund abuse."
+     },
+     "worker_id": "w1",
+     "fence": 1,
+     "committed_at": "2026-12-29T22:00:57.089187-05:00"
+    },
+    {
+     "run_id": "run_original",
+     "seq": 5,
+     "kind": "tool",
+     "name": "risk.score",
+     "request": {
+      "args": {
+       "customer": "cus_ada"
+      },
+      "tool": "risk.score"
+     },
+     "result": {
+      "level": "high",
+      "score": 83,
+      "signals": [
+       "3 refunds in the last 30 days",
+       "shipping address changed after purchase"
+      ]
+     },
+     "idem_key": "rw_10ec8e3446bb21c36f6c1685",
+     "worker_id": "w1",
+     "fence": 1,
+     "committed_at": "2026-12-29T22:00:57.096107-05:00"
+    },
+    {
+     "run_id": "run_original",
+     "seq": 6,
+     "kind": "model",
+     "name": "careful",
+     "request": {
+      "model": "careful",
+      "history_len": 6,
+      "input_digest": "a91853e8a3b3"
+     },
+     "result": {
+      "args": {
+       "reason": "arrived damaged",
+       "customer": "cus_ada",
+       "order_id": "ord_1977",
+       "amount_cents": 10000
+      },
+      "tool": "payments.refund",
+      "thought": "Risk is high (83). Refund $100.00 of the $184.00 requested: capped at the $100.00 auto-approve limit (risk 83, high)."
+     },
+     "worker_id": "w1",
+     "fence": 1,
+     "committed_at": "2026-12-29T22:00:58.048459-05:00"
+    },
+    {
+     "run_id": "run_original",
+     "seq": 7,
+     "kind": "tool",
+     "name": "payments.refund",
+     "request": {
+      "args": {
+       "reason": "arrived damaged",
+       "customer": "cus_ada",
+       "order_id": "ord_1977",
+       "amount_cents": 10000
+      },
+      "tool": "payments.refund"
+     },
+     "result": {
+      "status": "succeeded",
+      "order_id": "ord_1977",
+      "refund_id": "re_bbfbf0d89e",
+      "amount_cents": 10000
+     },
+     "idem_key": "rw_8dc71d5745602ab71b3b0e15",
+     "worker_id": "w3",
+     "fence": 2,
+     "committed_at": "2026-12-29T22:01:03.614667-05:00"
+    },
+    {
+     "run_id": "run_original",
+     "seq": 8,
+     "kind": "model",
+     "name": "careful",
+     "request": {
+      "model": "careful",
+      "history_len": 8,
+      "input_digest": "a91853e8a3b3"
+     },
+     "result": {
+      "args": {
+       "ref": "re_bbfbf0d89e",
+       "memo": "refund ord_1977",
+       "account": "refunds",
+       "amount_cents": 10000
+      },
+      "tool": "ledger.post",
+      "thought": "Refund re_bbfbf0d89e went through. Book it in the ledger."
+     },
+     "worker_id": "w3",
+     "fence": 2,
+     "committed_at": "2026-12-29T22:01:04.248003-05:00"
+    },
+    {
+     "run_id": "run_original",
+     "seq": 9,
+     "kind": "tool",
+     "name": "ledger.post",
+     "request": {
+      "args": {
+       "ref": "re_bbfbf0d89e",
+       "memo": "refund ord_1977",
+       "account": "refunds",
+       "amount_cents": 10000
+      },
+      "tool": "ledger.post"
+     },
+     "result": {
+      "ok": true,
+      "posted": true,
+      "account": "refunds",
+      "amount_cents": 10000
+     },
+     "idem_key": "rw_774fce7b555398eeca39553f",
+     "worker_id": "w3",
+     "fence": 2,
+     "committed_at": "2026-12-29T22:01:04.412113-05:00"
+    },
+    {
+     "run_id": "run_original",
+     "seq": 10,
+     "kind": "model",
+     "name": "careful",
+     "request": {
+      "model": "careful",
+      "history_len": 10,
+      "input_digest": "a91853e8a3b3"
+     },
+     "result": {
+      "args": {
+       "to": "cus_ada",
+       "body": "We refunded $100.00 for order ord_1977. The remaining $84.00 needs a quick review by our team; you will hear from us within one business day.",
+       "subject": "Your refund for ord_1977"
+      },
+      "tool": "email.send",
+      "thought": "Tell the customer exactly what happened and what happens next."
+     },
+     "worker_id": "w3",
+     "fence": 2,
+     "committed_at": "2026-12-29T22:01:05.00762-05:00"
+    },
+    {
+     "run_id": "run_original",
+     "seq": 11,
+     "kind": "tool",
+     "name": "email.send",
+     "request": {
+      "args": {
+       "to": "cus_ada",
+       "body": "We refunded $100.00 for order ord_1977. The remaining $84.00 needs a quick review by our team; you will hear from us within one business day.",
+       "subject": "Your refund for ord_1977"
+      },
+      "tool": "email.send"
+     },
+     "result": {
+      "to": "cus_ada",
+      "status": "queued",
+      "message_id": "msg_a252840e37"
+     },
+     "idem_key": "rw_61079c7344c74c21e20c1e4e",
+     "worker_id": "w3",
+     "fence": 2,
+     "committed_at": "2026-12-29T22:01:05.346757-05:00"
+    },
+    {
+     "run_id": "run_original",
+     "seq": 12,
+     "kind": "model",
+     "name": "careful",
+     "request": {
+      "model": "careful",
+      "history_len": 12,
+      "input_digest": "a91853e8a3b3"
+     },
+     "result": {
+      "args": {
+       "note": "refunded $100.00; $84.00 awaiting human approval",
+       "status": "escalated",
+       "ticket": "T-1042"
+      },
+      "tool": "ticket.update",
+      "thought": "Close the loop on the ticket."
+     },
+     "worker_id": "w3",
+     "fence": 2,
+     "committed_at": "2026-12-29T22:01:05.86556-05:00"
+    },
+    {
+     "run_id": "run_original",
+     "seq": 13,
+     "kind": "tool",
+     "name": "ticket.update",
+     "request": {
+      "args": {
+       "note": "refunded $100.00; $84.00 awaiting human approval",
+       "status": "escalated",
+       "ticket": "T-1042"
+      },
+      "tool": "ticket.update"
+     },
+     "result": {
+      "ok": true,
+      "status": "escalated",
+      "ticket": "T-1042"
+     },
+     "idem_key": "rw_6153d85a4341af38514a9f6b",
+     "worker_id": "w3",
+     "fence": 2,
+     "committed_at": "2026-12-29T22:01:05.872747-05:00"
+    },
+    {
+     "run_id": "run_original",
+     "seq": 14,
+     "kind": "model",
+     "name": "careful",
+     "request": {
+      "model": "careful",
+      "history_len": 14,
+      "input_digest": "a91853e8a3b3"
+     },
+     "result": {
+      "finish": true,
+      "output": {
+       "model": "careful",
+       "decision": "escalated",
+       "risk_checked": true,
+       "ledger_posted": true,
+       "refunded_cents": 10000,
+       "pending_review_cents": 8400
+      },
+      "thought": "Everything is recorded. Done."
+     },
+     "worker_id": "w3",
+     "fence": 2,
+     "committed_at": "2026-12-29T22:01:06.672654-05:00"
+    }
+   ],
+   "events": [
+    {
+     "id": 1,
+     "run_id": "run_original",
+     "seq": 0,
+     "type": "run_created",
+     "data": {
+      "model": "careful"
+     },
+     "at": "2026-12-29T22:00:54.853861-05:00"
+    },
+    {
+     "id": 2,
+     "seq": 0,
+     "type": "worker_started",
+     "worker_id": "w1",
+     "data": {
+      "pid": 46896
+     },
+     "at": "2026-12-29T22:00:54.876729-05:00"
+    },
+    {
+     "id": 3,
+     "seq": 0,
+     "type": "worker_started",
+     "worker_id": "w2",
+     "data": {
+      "pid": 27416
+     },
+     "at": "2026-12-29T22:00:54.884348-05:00"
+    },
+    {
+     "id": 4,
+     "run_id": "run_original",
+     "seq": 0,
+     "type": "lease_acquired",
+     "worker_id": "w1",
+     "fence": 1,
+     "data": {
+      "takeover": false,
+      "previous_owner": ""
+     },
+     "at": "2026-12-29T22:00:54.885284-05:00"
+    },
+    {
+     "id": 5,
+     "seq": 0,
+     "type": "worker_started",
+     "worker_id": "w3",
+     "data": {
+      "pid": 47536
+     },
+     "at": "2026-12-29T22:00:54.895416-05:00"
+    },
+    {
+     "id": 6,
+     "run_id": "run_original",
+     "seq": 0,
+     "type": "step_started",
+     "worker_id": "w1",
+     "fence": 1,
+     "data": {
+      "kind": "model",
+      "name": "careful"
+     },
+     "at": "2026-12-29T22:00:54.896009-05:00"
+    },
+    {
+     "id": 7,
+     "run_id": "run_original",
+     "seq": 0,
+     "type": "step_committed",
+     "worker_id": "w1",
+     "fence": 1,
+     "data": {
+      "kind": "model",
+      "name": "careful"
+     },
+     "at": "2026-12-29T22:00:55.54947-05:00"
+    },
+    {
+     "id": 8,
+     "run_id": "run_original",
+     "seq": 1,
+     "type": "step_started",
+     "worker_id": "w1",
+     "fence": 1,
+     "data": {
+      "kind": "tool",
+      "name": "orders.lookup",
+      "idem_key": "rw_a4c075186183e911a3ec5e04"
+     },
+     "at": "2026-12-29T22:00:55.57568-05:00"
+    },
+    {
+     "id": 9,
+     "run_id": "run_original",
+     "seq": 1,
+     "type": "step_committed",
+     "worker_id": "w1",
+     "fence": 1,
+     "data": {
+      "kind": "tool",
+      "name": "orders.lookup"
+     },
+     "at": "2026-12-29T22:00:55.649373-05:00"
+    },
+    {
+     "id": 10,
+     "run_id": "run_original",
+     "seq": 2,
+     "type": "step_started",
+     "worker_id": "w1",
+     "fence": 1,
+     "data": {
+      "kind": "model",
+      "name": "careful"
+     },
+     "at": "2026-12-29T22:00:55.668179-05:00"
+    },
+    {
+     "id": 11,
+     "run_id": "run_original",
+     "seq": 2,
+     "type": "step_committed",
+     "worker_id": "w1",
+     "fence": 1,
+     "data": {
+      "kind": "model",
+      "name": "careful"
+     },
+     "at": "2026-12-29T22:00:56.232523-05:00"
+    },
+    {
+     "id": 12,
+     "run_id": "run_original",
+     "seq": 3,
+     "type": "step_started",
+     "worker_id": "w1",
+     "fence": 1,
+     "data": {
+      "kind": "tool",
+      "name": "policy.check",
+      "idem_key": "rw_6045bd8b49130bc9d30debc6"
+     },
+     "at": "2026-12-29T22:00:56.244519-05:00"
+    },
+    {
+     "id": 13,
+     "run_id": "run_original",
+     "seq": 3,
+     "type": "step_committed",
+     "worker_id": "w1",
+     "fence": 1,
+     "data": {
+      "kind": "tool",
+      "name": "policy.check"
+     },
+     "at": "2026-12-29T22:00:56.248429-05:00"
+    },
+    {
+     "id": 14,
+     "run_id": "run_original",
+     "seq": 4,
+     "type": "step_started",
+     "worker_id": "w1",
+     "fence": 1,
+     "data": {
+      "kind": "model",
+      "name": "careful"
+     },
+     "at": "2026-12-29T22:00:56.251196-05:00"
+    },
+    {
+     "id": 15,
+     "run_id": "run_original",
+     "seq": 4,
+     "type": "step_committed",
+     "worker_id": "w1",
+     "fence": 1,
+     "data": {
+      "kind": "model",
+      "name": "careful"
+     },
+     "at": "2026-12-29T22:00:57.08953-05:00"
+    },
+    {
+     "id": 16,
+     "run_id": "run_original",
+     "seq": 5,
+     "type": "step_started",
+     "worker_id": "w1",
+     "fence": 1,
+     "data": {
+      "kind": "tool",
+      "name": "risk.score",
+      "idem_key": "rw_10ec8e3446bb21c36f6c1685"
+     },
+     "at": "2026-12-29T22:00:57.093059-05:00"
+    },
+    {
+     "id": 17,
+     "run_id": "run_original",
+     "seq": 5,
+     "type": "step_committed",
+     "worker_id": "w1",
+     "fence": 1,
+     "data": {
+      "kind": "tool",
+      "name": "risk.score"
+     },
+     "at": "2026-12-29T22:00:57.096434-05:00"
+    },
+    {
+     "id": 18,
+     "run_id": "run_original",
+     "seq": 6,
+     "type": "step_started",
+     "worker_id": "w1",
+     "fence": 1,
+     "data": {
+      "kind": "model",
+      "name": "careful"
+     },
+     "at": "2026-12-29T22:00:57.098971-05:00"
+    },
+    {
+     "id": 19,
+     "run_id": "run_original",
+     "seq": 6,
+     "type": "step_committed",
+     "worker_id": "w1",
+     "fence": 1,
+     "data": {
+      "kind": "model",
+      "name": "careful"
+     },
+     "at": "2026-12-29T22:00:58.060032-05:00"
+    },
+    {
+     "id": 20,
+     "run_id": "run_original",
+     "seq": 7,
+     "type": "step_started",
+     "worker_id": "w1",
+     "fence": 1,
+     "data": {
+      "kind": "tool",
+      "name": "payments.refund",
+      "idem_key": "rw_8dc71d5745602ab71b3b0e15"
+     },
+     "at": "2026-12-29T22:00:58.085334-05:00"
+    },
+    {
+     "id": 21,
+     "run_id": "run_original",
+     "seq": 7,
+     "type": "worker_killed",
+     "worker_id": "w1",
+     "fence": 1,
+     "at": "2026-12-29T22:00:58.641471-05:00"
+    },
+    {
+     "id": 22,
+     "run_id": "run_original",
+     "seq": 7,
+     "type": "lease_acquired",
+     "worker_id": "w3",
+     "fence": 2,
+     "data": {
+      "takeover": true,
+      "previous_owner": "w1"
+     },
+     "at": "2026-12-29T22:01:01.542169-05:00"
+    },
+    {
+     "id": 23,
+     "run_id": "run_original",
+     "seq": 7,
+     "type": "step_started",
+     "worker_id": "w3",
+     "fence": 2,
+     "data": {
+      "kind": "tool",
+      "name": "payments.refund",
+      "idem_key": "rw_8dc71d5745602ab71b3b0e15"
+     },
+     "at": "2026-12-29T22:01:01.686456-05:00"
+    },
+    {
+     "id": 24,
+     "run_id": "run_original",
+     "seq": 7,
+     "type": "effect_deduplicated",
+     "worker_id": "w3",
+     "fence": 2,
+     "data": {
+      "tool": "payments.refund",
+      "idem_key": "rw_8dc71d5745602ab71b3b0e15"
+     },
+     "at": "2026-12-29T22:01:02.008311-05:00"
+    },
+    {
+     "id": 25,
+     "run_id": "run_original",
+     "seq": 7,
+     "type": "step_committed",
+     "worker_id": "w3",
+     "fence": 2,
+     "data": {
+      "kind": "tool",
+      "name": "payments.refund"
+     },
+     "at": "2026-12-29T22:01:03.626557-05:00"
+    },
+    {
+     "id": 26,
+     "run_id": "run_original",
+     "seq": 8,
+     "type": "step_started",
+     "worker_id": "w3",
+     "fence": 2,
+     "data": {
+      "kind": "model",
+      "name": "careful"
+     },
+     "at": "2026-12-29T22:01:03.665884-05:00"
+    },
+    {
+     "id": 27,
+     "run_id": "run_original",
+     "seq": 8,
+     "type": "step_committed",
+     "worker_id": "w3",
+     "fence": 2,
+     "data": {
+      "kind": "model",
+      "name": "careful"
+     },
+     "at": "2026-12-29T22:01:04.266133-05:00"
+    },
+    {
+     "id": 28,
+     "run_id": "run_original",
+     "seq": 9,
+     "type": "step_started",
+     "worker_id": "w3",
+     "fence": 2,
+     "data": {
+      "kind": "tool",
+      "name": "ledger.post",
+      "idem_key": "rw_774fce7b555398eeca39553f"
+     },
+     "at": "2026-12-29T22:01:04.331064-05:00"
+    },
+    {
+     "id": 29,
+     "run_id": "run_original",
+     "seq": 9,
+     "type": "step_committed",
+     "worker_id": "w3",
+     "fence": 2,
+     "data": {
+      "kind": "tool",
+      "name": "ledger.post"
+     },
+     "at": "2026-12-29T22:01:04.437317-05:00"
+    },
+    {
+     "id": 30,
+     "run_id": "run_original",
+     "seq": 10,
+     "type": "step_started",
+     "worker_id": "w3",
+     "fence": 2,
+     "data": {
+      "kind": "model",
+      "name": "careful"
+     },
+     "at": "2026-12-29T22:01:04.468021-05:00"
+    },
+    {
+     "id": 31,
+     "run_id": "run_original",
+     "seq": 10,
+     "type": "step_committed",
+     "worker_id": "w3",
+     "fence": 2,
+     "data": {
+      "kind": "model",
+      "name": "careful"
+     },
+     "at": "2026-12-29T22:01:05.042893-05:00"
+    },
+    {
+     "id": 32,
+     "run_id": "run_original",
+     "seq": 11,
+     "type": "step_started",
+     "worker_id": "w3",
+     "fence": 2,
+     "data": {
+      "kind": "tool",
+      "name": "email.send",
+      "idem_key": "rw_61079c7344c74c21e20c1e4e"
+     },
+     "at": "2026-12-29T22:01:05.128261-05:00"
+    },
+    {
+     "id": 33,
+     "run_id": "run_original",
+     "seq": 11,
+     "type": "step_committed",
+     "worker_id": "w3",
+     "fence": 2,
+     "data": {
+      "kind": "tool",
+      "name": "email.send"
+     },
+     "at": "2026-12-29T22:01:05.352394-05:00"
+    },
+    {
+     "id": 34,
+     "run_id": "run_original",
+     "seq": 12,
+     "type": "step_started",
+     "worker_id": "w3",
+     "fence": 2,
+     "data": {
+      "kind": "model",
+      "name": "careful"
+     },
+     "at": "2026-12-29T22:01:05.371037-05:00"
+    },
+    {
+     "id": 35,
+     "seq": 0,
+     "type": "worker_started",
+     "worker_id": "w1",
+     "data": {
+      "pid": 53632
+     },
+     "at": "2026-12-29T22:01:05.705077-05:00"
+    },
+    {
+     "id": 36,
+     "run_id": "run_original",
+     "seq": 12,
+     "type": "step_committed",
+     "worker_id": "w3",
+     "fence": 2,
+     "data": {
+      "kind": "model",
+      "name": "careful"
+     },
+     "at": "2026-12-29T22:01:05.865964-05:00"
+    },
+    {
+     "id": 37,
+     "run_id": "run_original",
+     "seq": 13,
+     "type": "step_started",
+     "worker_id": "w3",
+     "fence": 2,
+     "data": {
+      "kind": "tool",
+      "name": "ticket.update",
+      "idem_key": "rw_6153d85a4341af38514a9f6b"
+     },
+     "at": "2026-12-29T22:01:05.869343-05:00"
+    },
+    {
+     "id": 38,
+     "run_id": "run_original",
+     "seq": 13,
+     "type": "step_committed",
+     "worker_id": "w3",
+     "fence": 2,
+     "data": {
+      "kind": "tool",
+      "name": "ticket.update"
+     },
+     "at": "2026-12-29T22:01:05.87433-05:00"
+    },
+    {
+     "id": 39,
+     "run_id": "run_original",
+     "seq": 14,
+     "type": "step_started",
+     "worker_id": "w3",
+     "fence": 2,
+     "data": {
+      "kind": "model",
+      "name": "careful"
+     },
+     "at": "2026-12-29T22:01:05.876904-05:00"
+    },
+    {
+     "id": 40,
+     "run_id": "run_original",
+     "seq": 14,
+     "type": "step_committed",
+     "worker_id": "w3",
+     "fence": 2,
+     "data": {
+      "kind": "model",
+      "name": "careful"
+     },
+     "at": "2026-12-29T22:01:06.673105-05:00"
+    },
+    {
+     "id": 41,
+     "run_id": "run_original",
+     "seq": 14,
+     "type": "run_completed",
+     "worker_id": "w3",
+     "fence": 2,
+     "at": "2026-12-29T22:01:06.673378-05:00"
+    }
+   ],
+   "local_effects": [
+    {
+     "run_id": "run_original",
+     "seq": 9,
+     "idx": 0,
+     "kind": "ledger",
+     "data": {
+      "ref": "re_bbfbf0d89e",
+      "memo": "refund ord_1977",
+      "account": "refunds",
+      "amount_cents": 10000
+     }
+    },
+    {
+     "run_id": "run_original",
+     "seq": 13,
+     "idx": 0,
+     "kind": "ticket",
+     "data": {
+      "note": "refunded $100.00; $84.00 awaiting human approval",
+      "status": "escalated",
+      "ticket": "T-1042"
+     }
+    }
+   ],
+   "effects": [
+    {
+     "id": 1,
+     "key": "rw_8dc71d5745602ab71b3b0e15",
+     "kind": "refund",
+     "payload": {
+      "reason": "arrived damaged",
+      "customer": "cus_ada",
+      "order_id": "ord_1977",
+      "amount_cents": 10000
+     },
+     "payload_hash": "d7f1c83cf03009ad",
+     "response": {
+      "status": "succeeded",
+      "order_id": "ord_1977",
+      "refund_id": "re_bbfbf0d89e",
+      "amount_cents": 10000
+     },
+     "deliveries": 2,
+     "created_at": "2026-12-29T22:00:58.195497-05:00"
+    },
+    {
+     "id": 2,
+     "key": "rw_61079c7344c74c21e20c1e4e",
+     "kind": "email",
+     "payload": {
+      "to": "cus_ada",
+      "body": "We refunded $100.00 for order ord_1977. The remaining $84.00 needs a quick review by our team; you will hear from us within one business day.",
+      "subject": "Your refund for ord_1977"
+     },
+     "payload_hash": "a86578df0d609770",
+     "response": {
+      "to": "cus_ada",
+      "status": "queued",
+      "message_id": "msg_a252840e37"
+     },
+     "deliveries": 1,
+     "created_at": "2026-12-29T22:01:05.309624-05:00"
+    }
+   ]
+  },
+  {
+   "label": "Fork at step 2 → fast",
+   "blurb": "Same ticket, same order lookup, but the fast model takes over before any policy or risk check.",
+   "run": {
+    "id": "fork_at2_fast",
+    "agent": "refund",
+    "model": "fast",
+    "seed": 1,
+    "input": {
+     "reason": "arrived damaged",
+     "ticket": "T-1042",
+     "customer": "cus_ada",
+     "order_id": "ord_1977",
+     "requested_cents": 18400
+    },
+    "status": "completed",
+    "output": {
+     "model": "fast",
+     "decision": "resolved",
+     "risk_checked": false,
+     "ledger_posted": false,
+     "refunded_cents": 18400,
+     "pending_review_cents": 0
+    },
+    "parent_id": "run_original",
+    "fork_seq": 2,
+    "next_seq": 9,
+    "lease_expires_at": "0001-01-01T00:00:00Z",
+    "fence": 1,
+    "created_at": "2026-12-29T22:01:06.684728-05:00",
+    "updated_at": "2026-12-29T22:01:11.236647-05:00",
+    "completed_at": "2026-12-29T22:01:11.236647-05:00"
+   },
+   "journal": [
+    {
+     "run_id": "run_original",
+     "seq": 0,
+     "kind": "model",
+     "name": "careful",
+     "request": {
+      "model": "careful",
+      "history_len": 0,
+      "input_digest": "a91853e8a3b3"
+     },
+     "result": {
+      "args": {
+       "customer": "cus_ada",
+       "order_id": "ord_1977"
+      },
+      "tool": "orders.lookup",
+      "thought": "I need the order record first."
+     },
+     "worker_id": "w1",
+     "fence": 1,
+     "committed_at": "2026-12-29T22:00:55.546797-05:00"
+    },
+    {
+     "run_id": "run_original",
+     "seq": 1,
+     "kind": "tool",
+     "name": "orders.lookup",
+     "request": {
+      "args": {
+       "customer": "cus_ada",
+       "order_id": "ord_1977"
+      },
+      "tool": "orders.lookup"
+     },
+     "result": {
+      "items": [
+       {
+        "sku": "KB-87",
+        "name": "Mechanical keyboard",
+        "price_cents": 12900
+       },
+       {
+        "sku": "MS-12",
+        "name": "Wireless mouse",
+        "price_cents": 5500
+       }
+      ],
+      "customer": "cus_ada",
+      "order_id": "ord_1977",
+      "total_cents": 18400,
+      "delivered_days_ago": 6
+     },
+     "idem_key": "rw_a4c075186183e911a3ec5e04",
+     "worker_id": "w1",
+     "fence": 1,
+     "committed_at": "2026-12-29T22:00:55.642885-05:00"
+    },
+    {
+     "run_id": "fork_at2_fast",
+     "seq": 2,
+     "kind": "model",
+     "name": "fast",
+     "request": {
+      "model": "fast",
+      "history_len": 2,
+      "input_digest": "a91853e8a3b3"
+     },
+     "result": {
+      "args": {
+       "reason": "arrived damaged",
+       "customer": "cus_ada",
+       "order_id": "ord_1977",
+       "amount_cents": 18400
+      },
+      "tool": "payments.refund",
+      "thought": "Order exists. Refund the full $184.00 now; speed matters more than review."
+     },
+     "worker_id": "w1",
+     "fence": 1,
+     "committed_at": "2026-12-29T22:01:07.289506-05:00"
+    },
+    {
+     "run_id": "fork_at2_fast",
+     "seq": 3,
+     "kind": "tool",
+     "name": "payments.refund",
+     "request": {
+      "args": {
+       "reason": "arrived damaged",
+       "customer": "cus_ada",
+       "order_id": "ord_1977",
+       "amount_cents": 18400
+      },
+      "tool": "payments.refund"
+     },
+     "result": {
+      "status": "succeeded",
+      "order_id": "ord_1977",
+      "refund_id": "re_f21fcb7465",
+      "amount_cents": 18400
+     },
+     "idem_key": "rw_cdd59279a15983bd48b94db2",
+     "worker_id": "w1",
+     "fence": 1,
+     "committed_at": "2026-12-29T22:01:08.863162-05:00"
+    },
+    {
+     "run_id": "fork_at2_fast",
+     "seq": 4,
+     "kind": "model",
+     "name": "fast",
+     "request": {
+      "model": "fast",
+      "history_len": 4,
+      "input_digest": "a91853e8a3b3"
+     },
+     "result": {
+      "args": {
+       "to": "cus_ada",
+       "body": "Refunded $184.00 for order ord_1977.",
+       "subject": "Refund issued"
+      },
+      "tool": "email.send",
+      "thought": "Refund is out. Send a short confirmation."
+     },
+     "worker_id": "w1",
+     "fence": 1,
+     "committed_at": "2026-12-29T22:01:09.714147-05:00"
+    },
+    {
+     "run_id": "fork_at2_fast",
+     "seq": 5,
+     "kind": "tool",
+     "name": "email.send",
+     "request": {
+      "args": {
+       "to": "cus_ada",
+       "body": "Refunded $184.00 for order ord_1977.",
+       "subject": "Refund issued"
+      },
+      "tool": "email.send"
+     },
+     "result": {
+      "to": "cus_ada",
+      "status": "queued",
+      "message_id": "msg_eca030f6b9"
+     },
+     "idem_key": "rw_65049db4909618e4db466481",
+     "worker_id": "w1",
+     "fence": 1,
+     "committed_at": "2026-12-29T22:01:09.800776-05:00"
+    },
+    {
+     "run_id": "fork_at2_fast",
+     "seq": 6,
+     "kind": "model",
+     "name": "fast",
+     "request": {
+      "model": "fast",
+      "history_len": 6,
+      "input_digest": "a91853e8a3b3"
+     },
+     "result": {
+      "args": {
+       "note": "auto-refunded $184.00",
+       "status": "resolved",
+       "ticket": "T-1042"
+      },
+      "tool": "ticket.update",
+      "thought": "Mark the ticket resolved."
+     },
+     "worker_id": "w1",
+     "fence": 1,
+     "committed_at": "2026-12-29T22:01:10.679504-05:00"
+    },
+    {
+     "run_id": "fork_at2_fast",
+     "seq": 7,
+     "kind": "tool",
+     "name": "ticket.update",
+     "request": {
+      "args": {
+       "note": "auto-refunded $184.00",
+       "status": "resolved",
+       "ticket": "T-1042"
+      },
+      "tool": "ticket.update"
+     },
+     "result": {
+      "ok": true,
+      "status": "resolved",
+      "ticket": "T-1042"
+     },
+     "idem_key": "rw_e321ab2bcd2d78894116a798",
+     "worker_id": "w1",
+     "fence": 1,
+     "committed_at": "2026-12-29T22:01:10.703702-05:00"
+    },
+    {
+     "run_id": "fork_at2_fast",
+     "seq": 8,
+     "kind": "model",
+     "name": "fast",
+     "request": {
+      "model": "fast",
+      "history_len": 8,
+      "input_digest": "a91853e8a3b3"
+     },
+     "result": {
+      "finish": true,
+      "output": {
+       "model": "fast",
+       "decision": "resolved",
+       "risk_checked": false,
+       "ledger_posted": false,
+       "refunded_cents": 18400,
+       "pending_review_cents": 0
+      },
+      "thought": "Done."
+     },
+     "worker_id": "w1",
+     "fence": 1,
+     "committed_at": "2026-12-29T22:01:11.236953-05:00"
+    }
+   ],
+   "events": [
+    {
+     "id": 42,
+     "run_id": "fork_at2_fast",
+     "seq": 2,
+     "type": "run_forked",
+     "data": {
+      "model": "fast",
+      "at_seq": 2,
+      "parent_id": "run_original"
+     },
+     "at": "2026-12-29T22:01:06.685233-05:00"
+    },
+    {
+     "id": 43,
+     "run_id": "fork_at2_fast",
+     "seq": 2,
+     "type": "lease_acquired",
+     "worker_id": "w1",
+     "fence": 1,
+     "data": {
+      "takeover": false,
+      "previous_owner": ""
+     },
+     "at": "2026-12-29T22:01:06.724997-05:00"
+    },
+    {
+     "id": 44,
+     "run_id": "fork_at2_fast",
+     "seq": 2,
+     "type": "step_started",
+     "worker_id": "w1",
+     "fence": 1,
+     "data": {
+      "kind": "model",
+      "name": "fast"
+     },
+     "at": "2026-12-29T22:01:06.731107-05:00"
+    },
+    {
+     "id": 45,
+     "run_id": "fork_at2_fast",
+     "seq": 2,
+     "type": "step_committed",
+     "worker_id": "w1",
+     "fence": 1,
+     "data": {
+      "kind": "model",
+      "name": "fast"
+     },
+     "at": "2026-12-29T22:01:07.290041-05:00"
+    },
+    {
+     "id": 46,
+     "run_id": "fork_at2_fast",
+     "seq": 3,
+     "type": "step_started",
+     "worker_id": "w1",
+     "fence": 1,
+     "data": {
+      "kind": "tool",
+      "name": "payments.refund",
+      "idem_key": "rw_cdd59279a15983bd48b94db2"
+     },
+     "at": "2026-12-29T22:01:07.292912-05:00"
+    },
+    {
+     "id": 47,
+     "run_id": "fork_at2_fast",
+     "seq": 3,
+     "type": "step_committed",
+     "worker_id": "w1",
+     "fence": 1,
+     "data": {
+      "kind": "tool",
+      "name": "payments.refund"
+     },
+     "at": "2026-12-29T22:01:08.863582-05:00"
+    },
+    {
+     "id": 48,
+     "run_id": "fork_at2_fast",
+     "seq": 4,
+     "type": "step_started",
+     "worker_id": "w1",
+     "fence": 1,
+     "data": {
+      "kind": "model",
+      "name": "fast"
+     },
+     "at": "2026-12-29T22:01:08.872303-05:00"
+    },
+    {
+     "id": 49,
+     "run_id": "fork_at2_fast",
+     "seq": 4,
+     "type": "step_committed",
+     "worker_id": "w1",
+     "fence": 1,
+     "data": {
+      "kind": "model",
+      "name": "fast"
+     },
+     "at": "2026-12-29T22:01:09.714531-05:00"
+    },
+    {
+     "id": 50,
+     "run_id": "fork_at2_fast",
+     "seq": 5,
+     "type": "step_started",
+     "worker_id": "w1",
+     "fence": 1,
+     "data": {
+      "kind": "tool",
+      "name": "email.send",
+      "idem_key": "rw_65049db4909618e4db466481"
+     },
+     "at": "2026-12-29T22:01:09.72081-05:00"
+    },
+    {
+     "id": 51,
+     "run_id": "fork_at2_fast",
+     "seq": 5,
+     "type": "step_committed",
+     "worker_id": "w1",
+     "fence": 1,
+     "data": {
+      "kind": "tool",
+      "name": "email.send"
+     },
+     "at": "2026-12-29T22:01:09.801174-05:00"
+    },
+    {
+     "id": 52,
+     "run_id": "fork_at2_fast",
+     "seq": 6,
+     "type": "step_started",
+     "worker_id": "w1",
+     "fence": 1,
+     "data": {
+      "kind": "model",
+      "name": "fast"
+     },
+     "at": "2026-12-29T22:01:09.807574-05:00"
+    },
+    {
+     "id": 53,
+     "run_id": "fork_at2_fast",
+     "seq": 6,
+     "type": "step_committed",
+     "worker_id": "w1",
+     "fence": 1,
+     "data": {
+      "kind": "model",
+      "name": "fast"
+     },
+     "at": "2026-12-29T22:01:10.680077-05:00"
+    },
+    {
+     "id": 54,
+     "run_id": "fork_at2_fast",
+     "seq": 7,
+     "type": "step_started",
+     "worker_id": "w1",
+     "fence": 1,
+     "data": {
+      "kind": "tool",
+      "name": "ticket.update",
+      "idem_key": "rw_e321ab2bcd2d78894116a798"
+     },
+     "at": "2026-12-29T22:01:10.688068-05:00"
+    },
+    {
+     "id": 55,
+     "run_id": "fork_at2_fast",
+     "seq": 7,
+     "type": "step_committed",
+     "worker_id": "w1",
+     "fence": 1,
+     "data": {
+      "kind": "tool",
+      "name": "ticket.update"
+     },
+     "at": "2026-12-29T22:01:10.705297-05:00"
+    },
+    {
+     "id": 56,
+     "run_id": "fork_at2_fast",
+     "seq": 8,
+     "type": "step_started",
+     "worker_id": "w1",
+     "fence": 1,
+     "data": {
+      "kind": "model",
+      "name": "fast"
+     },
+     "at": "2026-12-29T22:01:10.717199-05:00"
+    },
+    {
+     "id": 57,
+     "run_id": "fork_at2_fast",
+     "seq": 8,
+     "type": "step_committed",
+     "worker_id": "w1",
+     "fence": 1,
+     "data": {
+      "kind": "model",
+      "name": "fast"
+     },
+     "at": "2026-12-29T22:01:11.237321-05:00"
+    },
+    {
+     "id": 58,
+     "run_id": "fork_at2_fast",
+     "seq": 8,
+     "type": "run_completed",
+     "worker_id": "w1",
+     "fence": 1,
+     "at": "2026-12-29T22:01:11.237752-05:00"
+    }
+   ],
+   "local_effects": [
+    {
+     "run_id": "fork_at2_fast",
+     "seq": 7,
+     "idx": 0,
+     "kind": "ticket",
+     "data": {
+      "note": "auto-refunded $184.00",
+      "status": "resolved",
+      "ticket": "T-1042"
+     }
+    }
+   ],
+   "effects": [
+    {
+     "id": 3,
+     "key": "rw_cdd59279a15983bd48b94db2",
+     "kind": "refund",
+     "payload": {
+      "reason": "arrived damaged",
+      "customer": "cus_ada",
+      "order_id": "ord_1977",
+      "amount_cents": 18400
+     },
+     "payload_hash": "4240fbe7fc2531dd",
+     "response": {
+      "status": "succeeded",
+      "order_id": "ord_1977",
+      "refund_id": "re_f21fcb7465",
+      "amount_cents": 18400
+     },
+     "deliveries": 1,
+     "created_at": "2026-12-29T22:01:07.357164-05:00"
+    },
+    {
+     "id": 4,
+     "key": "rw_65049db4909618e4db466481",
+     "kind": "email",
+     "payload": {
+      "to": "cus_ada",
+      "body": "Refunded $184.00 for order ord_1977.",
+      "subject": "Refund issued"
+     },
+     "payload_hash": "a8cc083ddac6ddde",
+     "response": {
+      "to": "cus_ada",
+      "status": "queued",
+      "message_id": "msg_eca030f6b9"
+     },
+     "deliveries": 1,
+     "created_at": "2026-12-29T22:01:09.792139-05:00"
+    }
+   ]
+  },
+  {
+   "label": "Fork at step 6 → careful, changed input",
+   "blurb": "Same model, but the input now carries an operator override, added after the risk check had already been recorded.",
+   "run": {
+    "id": "fork_at6_override",
+    "agent": "refund",
+    "model": "careful",
+    "seed": 1,
+    "input": {
+     "reason": "arrived damaged",
+     "ticket": "T-1042",
+     "customer": "cus_ada",
+     "order_id": "ord_1977",
+     "requested_cents": 18400,
+     "operator_override": "approve_full"
+    },
+    "status": "completed",
+    "output": {
+     "model": "careful",
+     "decision": "resolved",
+     "risk_checked": true,
+     "ledger_posted": true,
+     "refunded_cents": 18400,
+     "pending_review_cents": 0
+    },
+    "parent_id": "run_original",
+    "fork_seq": 6,
+    "next_seq": 15,
+    "lease_expires_at": "0001-01-01T00:00:00Z",
+    "fence": 1,
+    "created_at": "2026-12-29T22:01:11.262554-05:00",
+    "updated_at": "2026-12-29T22:01:16.315542-05:00",
+    "completed_at": "2026-12-29T22:01:16.315542-05:00"
+   },
+   "journal": [
+    {
+     "run_id": "run_original",
+     "seq": 0,
+     "kind": "model",
+     "name": "careful",
+     "request": {
+      "model": "careful",
+      "history_len": 0,
+      "input_digest": "a91853e8a3b3"
+     },
+     "result": {
+      "args": {
+       "customer": "cus_ada",
+       "order_id": "ord_1977"
+      },
+      "tool": "orders.lookup",
+      "thought": "I need the order record first."
+     },
+     "worker_id": "w1",
+     "fence": 1,
+     "committed_at": "2026-12-29T22:00:55.546797-05:00"
+    },
+    {
+     "run_id": "run_original",
+     "seq": 1,
+     "kind": "tool",
+     "name": "orders.lookup",
+     "request": {
+      "args": {
+       "customer": "cus_ada",
+       "order_id": "ord_1977"
+      },
+      "tool": "orders.lookup"
+     },
+     "result": {
+      "items": [
+       {
+        "sku": "KB-87",
+        "name": "Mechanical keyboard",
+        "price_cents": 12900
+       },
+       {
+        "sku": "MS-12",
+        "name": "Wireless mouse",
+        "price_cents": 5500
+       }
+      ],
+      "customer": "cus_ada",
+      "order_id": "ord_1977",
+      "total_cents": 18400,
+      "delivered_days_ago": 6
+     },
+     "idem_key": "rw_a4c075186183e911a3ec5e04",
+     "worker_id": "w1",
+     "fence": 1,
+     "committed_at": "2026-12-29T22:00:55.642885-05:00"
+    },
+    {
+     "run_id": "run_original",
+     "seq": 2,
+     "kind": "model",
+     "name": "careful",
+     "request": {
+      "model": "careful",
+      "history_len": 2,
+      "input_digest": "a91853e8a3b3"
+     },
+     "result": {
+      "args": {
+       "reason": "arrived damaged",
+       "total_cents": 18400,
+       "requested_cents": 18400,
+       "delivered_days_ago": 6
+      },
+      "tool": "policy.check",
+      "thought": "Order total is $184.00, delivered 6 days ago. Check what the refund policy allows for \"arrived damaged\"."
+     },
+     "worker_id": "w1",
+     "fence": 1,
+     "committed_at": "2026-12-29T22:00:56.232201-05:00"
+    },
+    {
+     "run_id": "run_original",
+     "seq": 3,
+     "kind": "tool",
+     "name": "policy.check",
+     "request": {
+      "args": {
+       "reason": "arrived damaged",
+       "total_cents": 18400,
+       "requested_cents": 18400,
+       "delivered_days_ago": 6
+      },
+      "tool": "policy.check"
+     },
+     "result": {
+      "rule": "refunds within 30 days of delivery; amounts over $100.00 need human approval",
+      "eligible": true,
+      "window_days": 30,
+      "max_refund_cents": 18400,
+      "auto_approve_limit_cents": 10000
+     },
+     "idem_key": "rw_6045bd8b49130bc9d30debc6",
+     "worker_id": "w1",
+     "fence": 1,
+     "committed_at": "2026-12-29T22:00:56.24794-05:00"
+    },
+    {
+     "run_id": "run_original",
+     "seq": 4,
+     "kind": "model",
+     "name": "careful",
+     "request": {
+      "model": "careful",
+      "history_len": 4,
+      "input_digest": "a91853e8a3b3"
+     },
+     "result": {
+      "args": {
+       "customer": "cus_ada"
+      },
+      "tool": "risk.score",
+      "thought": "Policy allows it. Before moving money, check this customer for refund abuse."
+     },
+     "worker_id": "w1",
+     "fence": 1,
+     "committed_at": "2026-12-29T22:00:57.089187-05:00"
+    },
+    {
+     "run_id": "run_original",
+     "seq": 5,
+     "kind": "tool",
+     "name": "risk.score",
+     "request": {
+      "args": {
+       "customer": "cus_ada"
+      },
+      "tool": "risk.score"
+     },
+     "result": {
+      "level": "high",
+      "score": 83,
+      "signals": [
+       "3 refunds in the last 30 days",
+       "shipping address changed after purchase"
+      ]
+     },
+     "idem_key": "rw_10ec8e3446bb21c36f6c1685",
+     "worker_id": "w1",
+     "fence": 1,
+     "committed_at": "2026-12-29T22:00:57.096107-05:00"
+    },
+    {
+     "run_id": "fork_at6_override",
+     "seq": 6,
+     "kind": "model",
+     "name": "careful",
+     "request": {
+      "model": "careful",
+      "history_len": 6,
+      "input_digest": "82469c8c5bd3"
+     },
+     "result": {
+      "args": {
+       "reason": "arrived damaged",
+       "customer": "cus_ada",
+       "order_id": "ord_1977",
+       "amount_cents": 18400
+      },
+      "tool": "payments.refund",
+      "thought": "Risk is high (83). Refund $184.00 of the $184.00 requested: operator override: approve the full eligible amount."
+     },
+     "worker_id": "w2",
+     "fence": 1,
+     "committed_at": "2026-12-29T22:01:12.205988-05:00"
+    },
+    {
+     "run_id": "fork_at6_override",
+     "seq": 7,
+     "kind": "tool",
+     "name": "payments.refund",
+     "request": {
+      "args": {
+       "reason": "arrived damaged",
+       "customer": "cus_ada",
+       "order_id": "ord_1977",
+       "amount_cents": 18400
+      },
+      "tool": "payments.refund"
+     },
+     "result": {
+      "status": "succeeded",
+      "order_id": "ord_1977",
+      "refund_id": "re_546bd2de56",
+      "amount_cents": 18400
+     },
+     "idem_key": "rw_2605829f062d80a75983b67f",
+     "worker_id": "w2",
+     "fence": 1,
+     "committed_at": "2026-12-29T22:01:13.856115-05:00"
+    },
+    {
+     "run_id": "fork_at6_override",
+     "seq": 8,
+     "kind": "model",
+     "name": "careful",
+     "request": {
+      "model": "careful",
+      "history_len": 8,
+      "input_digest": "82469c8c5bd3"
+     },
+     "result": {
+      "args": {
+       "ref": "re_546bd2de56",
+       "memo": "refund ord_1977",
+       "account": "refunds",
+       "amount_cents": 18400
+      },
+      "tool": "ledger.post",
+      "thought": "Refund re_546bd2de56 went through. Book it in the ledger."
+     },
+     "worker_id": "w2",
+     "fence": 1,
+     "committed_at": "2026-12-29T22:01:14.37612-05:00"
+    },
+    {
+     "run_id": "fork_at6_override",
+     "seq": 9,
+     "kind": "tool",
+     "name": "ledger.post",
+     "request": {
+      "args": {
+       "ref": "re_546bd2de56",
+       "memo": "refund ord_1977",
+       "account": "refunds",
+       "amount_cents": 18400
+      },
+      "tool": "ledger.post"
+     },
+     "result": {
+      "ok": true,
+      "posted": true,
+      "account": "refunds",
+      "amount_cents": 18400
+     },
+     "idem_key": "rw_749dd54e21f5bee18b7f1f0d",
+     "worker_id": "w2",
+     "fence": 1,
+     "committed_at": "2026-12-29T22:01:14.382525-05:00"
+    },
+    {
+     "run_id": "fork_at6_override",
+     "seq": 10,
+     "kind": "model",
+     "name": "careful",
+     "request": {
+      "model": "careful",
+      "history_len": 10,
+      "input_digest": "82469c8c5bd3"
+     },
+     "result": {
+      "args": {
+       "to": "cus_ada",
+       "body": "We refunded $184.00 for order ord_1977.",
+       "subject": "Your refund for ord_1977"
+      },
+      "tool": "email.send",
+      "thought": "Tell the customer exactly what happened and what happens next."
+     },
+     "worker_id": "w2",
+     "fence": 1,
+     "committed_at": "2026-12-29T22:01:14.884581-05:00"
+    },
+    {
+     "run_id": "fork_at6_override",
+     "seq": 11,
+     "kind": "tool",
+     "name": "email.send",
+     "request": {
+      "args": {
+       "to": "cus_ada",
+       "body": "We refunded $184.00 for order ord_1977.",
+       "subject": "Your refund for ord_1977"
+      },
+      "tool": "email.send"
+     },
+     "result": {
+      "to": "cus_ada",
+      "status": "queued",
+      "message_id": "msg_2c7102edf4"
+     },
+     "idem_key": "rw_eeb885e51b38c5f56451c68c",
+     "worker_id": "w2",
+     "fence": 1,
+     "committed_at": "2026-12-29T22:01:15.016175-05:00"
+    },
+    {
+     "run_id": "fork_at6_override",
+     "seq": 12,
+     "kind": "model",
+     "name": "careful",
+     "request": {
+      "model": "careful",
+      "history_len": 12,
+      "input_digest": "82469c8c5bd3"
+     },
+     "result": {
+      "args": {
+       "note": "refunded $184.00",
+       "status": "resolved",
+       "ticket": "T-1042"
+      },
+      "tool": "ticket.update",
+      "thought": "Close the loop on the ticket."
+     },
+     "worker_id": "w2",
+     "fence": 1,
+     "committed_at": "2026-12-29T22:01:15.508751-05:00"
+    },
+    {
+     "run_id": "fork_at6_override",
+     "seq": 13,
+     "kind": "tool",
+     "name": "ticket.update",
+     "request": {
+      "args": {
+       "note": "refunded $184.00",
+       "status": "resolved",
+       "ticket": "T-1042"
+      },
+      "tool": "ticket.update"
+     },
+     "result": {
+      "ok": true,
+      "status": "resolved",
+      "ticket": "T-1042"
+     },
+     "idem_key": "rw_09c5ae9f88599c1512b3f789",
+     "worker_id": "w2",
+     "fence": 1,
+     "committed_at": "2026-12-29T22:01:15.515835-05:00"
+    },
+    {
+     "run_id": "fork_at6_override",
+     "seq": 14,
+     "kind": "model",
+     "name": "careful",
+     "request": {
+      "model": "careful",
+      "history_len": 14,
+      "input_digest": "82469c8c5bd3"
+     },
+     "result": {
+      "finish": true,
+      "output": {
+       "model": "careful",
+       "decision": "resolved",
+       "risk_checked": true,
+       "ledger_posted": true,
+       "refunded_cents": 18400,
+       "pending_review_cents": 0
+      },
+      "thought": "Everything is recorded. Done."
+     },
+     "worker_id": "w2",
+     "fence": 1,
+     "committed_at": "2026-12-29T22:01:16.315968-05:00"
+    }
+   ],
+   "events": [
+    {
+     "id": 59,
+     "run_id": "fork_at6_override",
+     "seq": 6,
+     "type": "run_forked",
+     "data": {
+      "model": "careful",
+      "at_seq": 6,
+      "parent_id": "run_original"
+     },
+     "at": "2026-12-29T22:01:11.262947-05:00"
+    },
+    {
+     "id": 60,
+     "run_id": "fork_at6_override",
+     "seq": 6,
+     "type": "lease_acquired",
+     "worker_id": "w2",
+     "fence": 1,
+     "data": {
+      "takeover": false,
+      "previous_owner": ""
+     },
+     "at": "2026-12-29T22:01:11.328734-05:00"
+    },
+    {
+     "id": 61,
+     "run_id": "fork_at6_override",
+     "seq": 6,
+     "type": "step_started",
+     "worker_id": "w2",
+     "fence": 1,
+     "data": {
+      "kind": "model",
+      "name": "careful"
+     },
+     "at": "2026-12-29T22:01:11.336639-05:00"
+    },
+    {
+     "id": 62,
+     "run_id": "fork_at6_override",
+     "seq": 6,
+     "type": "step_committed",
+     "worker_id": "w2",
+     "fence": 1,
+     "data": {
+      "kind": "model",
+      "name": "careful"
+     },
+     "at": "2026-12-29T22:01:12.206568-05:00"
+    },
+    {
+     "id": 63,
+     "run_id": "fork_at6_override",
+     "seq": 7,
+     "type": "step_started",
+     "worker_id": "w2",
+     "fence": 1,
+     "data": {
+      "kind": "tool",
+      "name": "payments.refund",
+      "idem_key": "rw_2605829f062d80a75983b67f"
+     },
+     "at": "2026-12-29T22:01:12.209446-05:00"
+    },
+    {
+     "id": 64,
+     "run_id": "fork_at6_override",
+     "seq": 7,
+     "type": "step_committed",
+     "worker_id": "w2",
+     "fence": 1,
+     "data": {
+      "kind": "tool",
+      "name": "payments.refund"
+     },
+     "at": "2026-12-29T22:01:13.856556-05:00"
+    },
+    {
+     "id": 65,
+     "run_id": "fork_at6_override",
+     "seq": 8,
+     "type": "step_started",
+     "worker_id": "w2",
+     "fence": 1,
+     "data": {
+      "kind": "model",
+      "name": "careful"
+     },
+     "at": "2026-12-29T22:01:13.859885-05:00"
+    },
+    {
+     "id": 66,
+     "run_id": "fork_at6_override",
+     "seq": 8,
+     "type": "step_committed",
+     "worker_id": "w2",
+     "fence": 1,
+     "data": {
+      "kind": "model",
+      "name": "careful"
+     },
+     "at": "2026-12-29T22:01:14.376504-05:00"
+    },
+    {
+     "id": 67,
+     "run_id": "fork_at6_override",
+     "seq": 9,
+     "type": "step_started",
+     "worker_id": "w2",
+     "fence": 1,
+     "data": {
+      "kind": "tool",
+      "name": "ledger.post",
+      "idem_key": "rw_749dd54e21f5bee18b7f1f0d"
+     },
+     "at": "2026-12-29T22:01:14.379256-05:00"
+    },
+    {
+     "id": 68,
+     "run_id": "fork_at6_override",
+     "seq": 9,
+     "type": "step_committed",
+     "worker_id": "w2",
+     "fence": 1,
+     "data": {
+      "kind": "tool",
+      "name": "ledger.post"
+     },
+     "at": "2026-12-29T22:01:14.383841-05:00"
+    },
+    {
+     "id": 69,
+     "run_id": "fork_at6_override",
+     "seq": 10,
+     "type": "step_started",
+     "worker_id": "w2",
+     "fence": 1,
+     "data": {
+      "kind": "model",
+      "name": "careful"
+     },
+     "at": "2026-12-29T22:01:14.386442-05:00"
+    },
+    {
+     "id": 70,
+     "run_id": "fork_at6_override",
+     "seq": 10,
+     "type": "step_committed",
+     "worker_id": "w2",
+     "fence": 1,
+     "data": {
+      "kind": "model",
+      "name": "careful"
+     },
+     "at": "2026-12-29T22:01:14.885557-05:00"
+    },
+    {
+     "id": 71,
+     "run_id": "fork_at6_override",
+     "seq": 11,
+     "type": "step_started",
+     "worker_id": "w2",
+     "fence": 1,
+     "data": {
+      "kind": "tool",
+      "name": "email.send",
+      "idem_key": "rw_eeb885e51b38c5f56451c68c"
+     },
+     "at": "2026-12-29T22:01:14.88854-05:00"
+    },
+    {
+     "id": 72,
+     "run_id": "fork_at6_override",
+     "seq": 11,
+     "type": "step_committed",
+     "worker_id": "w2",
+     "fence": 1,
+     "data": {
+      "kind": "tool",
+      "name": "email.send"
+     },
+     "at": "2026-12-29T22:01:15.016552-05:00"
+    },
+    {
+     "id": 73,
+     "run_id": "fork_at6_override",
+     "seq": 12,
+     "type": "step_started",
+     "worker_id": "w2",
+     "fence": 1,
+     "data": {
+      "kind": "model",
+      "name": "careful"
+     },
+     "at": "2026-12-29T22:01:15.019218-05:00"
+    },
+    {
+     "id": 74,
+     "run_id": "fork_at6_override",
+     "seq": 12,
+     "type": "step_committed",
+     "worker_id": "w2",
+     "fence": 1,
+     "data": {
+      "kind": "model",
+      "name": "careful"
+     },
+     "at": "2026-12-29T22:01:15.509224-05:00"
+    },
+    {
+     "id": 75,
+     "run_id": "fork_at6_override",
+     "seq": 13,
+     "type": "step_started",
+     "worker_id": "w2",
+     "fence": 1,
+     "data": {
+      "kind": "tool",
+      "name": "ticket.update",
+      "idem_key": "rw_09c5ae9f88599c1512b3f789"
+     },
+     "at": "2026-12-29T22:01:15.512622-05:00"
+    },
+    {
+     "id": 76,
+     "run_id": "fork_at6_override",
+     "seq": 13,
+     "type": "step_committed",
+     "worker_id": "w2",
+     "fence": 1,
+     "data": {
+      "kind": "tool",
+      "name": "ticket.update"
+     },
+     "at": "2026-12-29T22:01:15.517222-05:00"
+    },
+    {
+     "id": 77,
+     "run_id": "fork_at6_override",
+     "seq": 14,
+     "type": "step_started",
+     "worker_id": "w2",
+     "fence": 1,
+     "data": {
+      "kind": "model",
+      "name": "careful"
+     },
+     "at": "2026-12-29T22:01:15.519902-05:00"
+    },
+    {
+     "id": 78,
+     "run_id": "fork_at6_override",
+     "seq": 14,
+     "type": "step_committed",
+     "worker_id": "w2",
+     "fence": 1,
+     "data": {
+      "kind": "model",
+      "name": "careful"
+     },
+     "at": "2026-12-29T22:01:16.316449-05:00"
+    },
+    {
+     "id": 79,
+     "run_id": "fork_at6_override",
+     "seq": 14,
+     "type": "run_completed",
+     "worker_id": "w2",
+     "fence": 1,
+     "at": "2026-12-29T22:01:16.316868-05:00"
+    }
+   ],
+   "local_effects": [
+    {
+     "run_id": "fork_at6_override",
+     "seq": 9,
+     "idx": 0,
+     "kind": "ledger",
+     "data": {
+      "ref": "re_546bd2de56",
+      "memo": "refund ord_1977",
+      "account": "refunds",
+      "amount_cents": 18400
+     }
+    },
+    {
+     "run_id": "fork_at6_override",
+     "seq": 13,
+     "idx": 0,
+     "kind": "ticket",
+     "data": {
+      "note": "refunded $184.00",
+      "status": "resolved",
+      "ticket": "T-1042"
+     }
+    }
+   ],
+   "effects": [
+    {
+     "id": 5,
+     "key": "rw_2605829f062d80a75983b67f",
+     "kind": "refund",
+     "payload": {
+      "reason": "arrived damaged",
+      "customer": "cus_ada",
+      "order_id": "ord_1977",
+      "amount_cents": 18400
+     },
+     "payload_hash": "4240fbe7fc2531dd",
+     "response": {
+      "status": "succeeded",
+      "order_id": "ord_1977",
+      "refund_id": "re_546bd2de56",
+      "amount_cents": 18400
+     },
+     "deliveries": 1,
+     "created_at": "2026-12-29T22:01:12.351442-05:00"
+    },
+    {
+     "id": 6,
+     "key": "rw_eeb885e51b38c5f56451c68c",
+     "kind": "email",
+     "payload": {
+      "to": "cus_ada",
+      "body": "We refunded $184.00 for order ord_1977.",
+      "subject": "Your refund for ord_1977"
+     },
+     "payload_hash": "eb4f1a22ebe1b483",
+     "response": {
+      "to": "cus_ada",
+      "status": "queued",
+      "message_id": "msg_2c7102edf4"
+     },
+     "deliveries": 1,
+     "created_at": "2026-12-29T22:01:15.010821-05:00"
+    }
+   ]
+  },
+  {
+   "label": "Fork at step 8 → fast",
+   "blurb": "The fast model takes over after the capped refund was already made. The refund is inherited, not repeated.",
+   "run": {
+    "id": "fork_at8_fast",
+    "agent": "refund",
+    "model": "fast",
+    "seed": 1,
+    "input": {
+     "reason": "arrived damaged",
+     "ticket": "T-1042",
+     "customer": "cus_ada",
+     "order_id": "ord_1977",
+     "requested_cents": 18400
+    },
+    "status": "completed",
+    "output": {
+     "model": "fast",
+     "decision": "resolved",
+     "risk_checked": true,
+     "ledger_posted": false,
+     "refunded_cents": 10000,
+     "pending_review_cents": 0
+    },
+    "parent_id": "run_original",
+    "fork_seq": 8,
+    "next_seq": 13,
+    "lease_expires_at": "0001-01-01T00:00:00Z",
+    "fence": 1,
+    "created_at": "2026-12-29T22:01:16.353564-05:00",
+    "updated_at": "2026-12-29T22:01:17.995557-05:00",
+    "completed_at": "2026-12-29T22:01:17.995557-05:00"
+   },
+   "journal": [
+    {
+     "run_id": "run_original",
+     "seq": 0,
+     "kind": "model",
+     "name": "careful",
+     "request": {
+      "model": "careful",
+      "history_len": 0,
+      "input_digest": "a91853e8a3b3"
+     },
+     "result": {
+      "args": {
+       "customer": "cus_ada",
+       "order_id": "ord_1977"
+      },
+      "tool": "orders.lookup",
+      "thought": "I need the order record first."
+     },
+     "worker_id": "w1",
+     "fence": 1,
+     "committed_at": "2026-12-29T22:00:55.546797-05:00"
+    },
+    {
+     "run_id": "run_original",
+     "seq": 1,
+     "kind": "tool",
+     "name": "orders.lookup",
+     "request": {
+      "args": {
+       "customer": "cus_ada",
+       "order_id": "ord_1977"
+      },
+      "tool": "orders.lookup"
+     },
+     "result": {
+      "items": [
+       {
+        "sku": "KB-87",
+        "name": "Mechanical keyboard",
+        "price_cents": 12900
+       },
+       {
+        "sku": "MS-12",
+        "name": "Wireless mouse",
+        "price_cents": 5500
+       }
+      ],
+      "customer": "cus_ada",
+      "order_id": "ord_1977",
+      "total_cents": 18400,
+      "delivered_days_ago": 6
+     },
+     "idem_key": "rw_a4c075186183e911a3ec5e04",
+     "worker_id": "w1",
+     "fence": 1,
+     "committed_at": "2026-12-29T22:00:55.642885-05:00"
+    },
+    {
+     "run_id": "run_original",
+     "seq": 2,
+     "kind": "model",
+     "name": "careful",
+     "request": {
+      "model": "careful",
+      "history_len": 2,
+      "input_digest": "a91853e8a3b3"
+     },
+     "result": {
+      "args": {
+       "reason": "arrived damaged",
+       "total_cents": 18400,
+       "requested_cents": 18400,
+       "delivered_days_ago": 6
+      },
+      "tool": "policy.check",
+      "thought": "Order total is $184.00, delivered 6 days ago. Check what the refund policy allows for \"arrived damaged\"."
+     },
+     "worker_id": "w1",
+     "fence": 1,
+     "committed_at": "2026-12-29T22:00:56.232201-05:00"
+    },
+    {
+     "run_id": "run_original",
+     "seq": 3,
+     "kind": "tool",
+     "name": "policy.check",
+     "request": {
+      "args": {
+       "reason": "arrived damaged",
+       "total_cents": 18400,
+       "requested_cents": 18400,
+       "delivered_days_ago": 6
+      },
+      "tool": "policy.check"
+     },
+     "result": {
+      "rule": "refunds within 30 days of delivery; amounts over $100.00 need human approval",
+      "eligible": true,
+      "window_days": 30,
+      "max_refund_cents": 18400,
+      "auto_approve_limit_cents": 10000
+     },
+     "idem_key": "rw_6045bd8b49130bc9d30debc6",
+     "worker_id": "w1",
+     "fence": 1,
+     "committed_at": "2026-12-29T22:00:56.24794-05:00"
+    },
+    {
+     "run_id": "run_original",
+     "seq": 4,
+     "kind": "model",
+     "name": "careful",
+     "request": {
+      "model": "careful",
+      "history_len": 4,
+      "input_digest": "a91853e8a3b3"
+     },
+     "result": {
+      "args": {
+       "customer": "cus_ada"
+      },
+      "tool": "risk.score",
+      "thought": "Policy allows it. Before moving money, check this customer for refund abuse."
+     },
+     "worker_id": "w1",
+     "fence": 1,
+     "committed_at": "2026-12-29T22:00:57.089187-05:00"
+    },
+    {
+     "run_id": "run_original",
+     "seq": 5,
+     "kind": "tool",
+     "name": "risk.score",
+     "request": {
+      "args": {
+       "customer": "cus_ada"
+      },
+      "tool": "risk.score"
+     },
+     "result": {
+      "level": "high",
+      "score": 83,
+      "signals": [
+       "3 refunds in the last 30 days",
+       "shipping address changed after purchase"
+      ]
+     },
+     "idem_key": "rw_10ec8e3446bb21c36f6c1685",
+     "worker_id": "w1",
+     "fence": 1,
+     "committed_at": "2026-12-29T22:00:57.096107-05:00"
+    },
+    {
+     "run_id": "run_original",
+     "seq": 6,
+     "kind": "model",
+     "name": "careful",
+     "request": {
+      "model": "careful",
+      "history_len": 6,
+      "input_digest": "a91853e8a3b3"
+     },
+     "result": {
+      "args": {
+       "reason": "arrived damaged",
+       "customer": "cus_ada",
+       "order_id": "ord_1977",
+       "amount_cents": 10000
+      },
+      "tool": "payments.refund",
+      "thought": "Risk is high (83). Refund $100.00 of the $184.00 requested: capped at the $100.00 auto-approve limit (risk 83, high)."
+     },
+     "worker_id": "w1",
+     "fence": 1,
+     "committed_at": "2026-12-29T22:00:58.048459-05:00"
+    },
+    {
+     "run_id": "run_original",
+     "seq": 7,
+     "kind": "tool",
+     "name": "payments.refund",
+     "request": {
+      "args": {
+       "reason": "arrived damaged",
+       "customer": "cus_ada",
+       "order_id": "ord_1977",
+       "amount_cents": 10000
+      },
+      "tool": "payments.refund"
+     },
+     "result": {
+      "status": "succeeded",
+      "order_id": "ord_1977",
+      "refund_id": "re_bbfbf0d89e",
+      "amount_cents": 10000
+     },
+     "idem_key": "rw_8dc71d5745602ab71b3b0e15",
+     "worker_id": "w3",
+     "fence": 2,
+     "committed_at": "2026-12-29T22:01:03.614667-05:00"
+    },
+    {
+     "run_id": "fork_at8_fast",
+     "seq": 8,
+     "kind": "model",
+     "name": "fast",
+     "request": {
+      "model": "fast",
+      "history_len": 8,
+      "input_digest": "a91853e8a3b3"
+     },
+     "result": {
+      "args": {
+       "to": "cus_ada",
+       "body": "Refunded $100.00 for order ord_1977.",
+       "subject": "Refund issued"
+      },
+      "tool": "email.send",
+      "thought": "Money sent. Confirm to the customer."
+     },
+     "worker_id": "w3",
+     "fence": 1,
+     "committed_at": "2026-12-29T22:01:16.918262-05:00"
+    },
+    {
+     "run_id": "fork_at8_fast",
+     "seq": 9,
+     "kind": "tool",
+     "name": "email.send",
+     "request": {
+      "args": {
+       "to": "cus_ada",
+       "body": "Refunded $100.00 for order ord_1977.",
+       "subject": "Refund issued"
+      },
+      "tool": "email.send"
+     },
+     "result": {
+      "to": "cus_ada",
+      "status": "queued",
+      "message_id": "msg_9ff7fae188"
+     },
+     "idem_key": "rw_1d18544728cac713e77186b1",
+     "worker_id": "w3",
+     "fence": 1,
+     "committed_at": "2026-12-29T22:01:17.008389-05:00"
+    },
+    {
+     "run_id": "fork_at8_fast",
+     "seq": 10,
+     "kind": "model",
+     "name": "fast",
+     "request": {
+      "model": "fast",
+      "history_len": 10,
+      "input_digest": "a91853e8a3b3"
+     },
+     "result": {
+      "args": {
+       "note": "auto-refunded $100.00",
+       "status": "resolved",
+       "ticket": "T-1042"
+      },
+      "tool": "ticket.update",
+      "thought": "Mark the ticket resolved."
+     },
+     "worker_id": "w3",
+     "fence": 1,
+     "committed_at": "2026-12-29T22:01:17.497555-05:00"
+    },
+    {
+     "run_id": "fork_at8_fast",
+     "seq": 11,
+     "kind": "tool",
+     "name": "ticket.update",
+     "request": {
+      "args": {
+       "note": "auto-refunded $100.00",
+       "status": "resolved",
+       "ticket": "T-1042"
+      },
+      "tool": "ticket.update"
+     },
+     "result": {
+      "ok": true,
+      "status": "resolved",
+      "ticket": "T-1042"
+     },
+     "idem_key": "rw_61671b854b1fb446d26d415e",
+     "worker_id": "w3",
+     "fence": 1,
+     "committed_at": "2026-12-29T22:01:17.504864-05:00"
+    },
+    {
+     "run_id": "fork_at8_fast",
+     "seq": 12,
+     "kind": "model",
+     "name": "fast",
+     "request": {
+      "model": "fast",
+      "history_len": 12,
+      "input_digest": "a91853e8a3b3"
+     },
+     "result": {
+      "finish": true,
+      "output": {
+       "model": "fast",
+       "decision": "resolved",
+       "risk_checked": true,
+       "ledger_posted": false,
+       "refunded_cents": 10000,
+       "pending_review_cents": 0
+      },
+      "thought": "Done."
+     },
+     "worker_id": "w3",
+     "fence": 1,
+     "committed_at": "2026-12-29T22:01:17.99589-05:00"
+    }
+   ],
+   "events": [
+    {
+     "id": 80,
+     "run_id": "fork_at8_fast",
+     "seq": 8,
+     "type": "run_forked",
+     "data": {
+      "model": "fast",
+      "at_seq": 8,
+      "parent_id": "run_original"
+     },
+     "at": "2026-12-29T22:01:16.35399-05:00"
+    },
+    {
+     "id": 81,
+     "run_id": "fork_at8_fast",
+     "seq": 8,
+     "type": "lease_acquired",
+     "worker_id": "w3",
+     "fence": 1,
+     "data": {
+      "takeover": false,
+      "previous_owner": ""
+     },
+     "at": "2026-12-29T22:01:16.39531-05:00"
+    },
+    {
+     "id": 82,
+     "run_id": "fork_at8_fast",
+     "seq": 8,
+     "type": "step_started",
+     "worker_id": "w3",
+     "fence": 1,
+     "data": {
+      "kind": "model",
+      "name": "fast"
+     },
+     "at": "2026-12-29T22:01:16.402113-05:00"
+    },
+    {
+     "id": 83,
+     "run_id": "fork_at8_fast",
+     "seq": 8,
+     "type": "step_committed",
+     "worker_id": "w3",
+     "fence": 1,
+     "data": {
+      "kind": "model",
+      "name": "fast"
+     },
+     "at": "2026-12-29T22:01:16.918722-05:00"
+    },
+    {
+     "id": 84,
+     "run_id": "fork_at8_fast",
+     "seq": 9,
+     "type": "step_started",
+     "worker_id": "w3",
+     "fence": 1,
+     "data": {
+      "kind": "tool",
+      "name": "email.send",
+      "idem_key": "rw_1d18544728cac713e77186b1"
+     },
+     "at": "2026-12-29T22:01:16.921735-05:00"
+    },
+    {
+     "id": 85,
+     "run_id": "fork_at8_fast",
+     "seq": 9,
+     "type": "step_committed",
+     "worker_id": "w3",
+     "fence": 1,
+     "data": {
+      "kind": "tool",
+      "name": "email.send"
+     },
+     "at": "2026-12-29T22:01:17.008748-05:00"
+    },
+    {
+     "id": 86,
+     "run_id": "fork_at8_fast",
+     "seq": 10,
+     "type": "step_started",
+     "worker_id": "w3",
+     "fence": 1,
+     "data": {
+      "kind": "model",
+      "name": "fast"
+     },
+     "at": "2026-12-29T22:01:17.011665-05:00"
+    },
+    {
+     "id": 87,
+     "run_id": "fork_at8_fast",
+     "seq": 10,
+     "type": "step_committed",
+     "worker_id": "w3",
+     "fence": 1,
+     "data": {
+      "kind": "model",
+      "name": "fast"
+     },
+     "at": "2026-12-29T22:01:17.497928-05:00"
+    },
+    {
+     "id": 88,
+     "run_id": "fork_at8_fast",
+     "seq": 11,
+     "type": "step_started",
+     "worker_id": "w3",
+     "fence": 1,
+     "data": {
+      "kind": "tool",
+      "name": "ticket.update",
+      "idem_key": "rw_61671b854b1fb446d26d415e"
+     },
+     "at": "2026-12-29T22:01:17.501406-05:00"
+    },
+    {
+     "id": 89,
+     "run_id": "fork_at8_fast",
+     "seq": 11,
+     "type": "step_committed",
+     "worker_id": "w3",
+     "fence": 1,
+     "data": {
+      "kind": "tool",
+      "name": "ticket.update"
+     },
+     "at": "2026-12-29T22:01:17.505731-05:00"
+    },
+    {
+     "id": 90,
+     "run_id": "fork_at8_fast",
+     "seq": 12,
+     "type": "step_started",
+     "worker_id": "w3",
+     "fence": 1,
+     "data": {
+      "kind": "model",
+      "name": "fast"
+     },
+     "at": "2026-12-29T22:01:17.508477-05:00"
+    },
+    {
+     "id": 91,
+     "run_id": "fork_at8_fast",
+     "seq": 12,
+     "type": "step_committed",
+     "worker_id": "w3",
+     "fence": 1,
+     "data": {
+      "kind": "model",
+      "name": "fast"
+     },
+     "at": "2026-12-29T22:01:17.996229-05:00"
+    },
+    {
+     "id": 92,
+     "run_id": "fork_at8_fast",
+     "seq": 12,
+     "type": "run_completed",
+     "worker_id": "w3",
+     "fence": 1,
+     "at": "2026-12-29T22:01:17.996516-05:00"
+    }
+   ],
+   "local_effects": [
+    {
+     "run_id": "fork_at8_fast",
+     "seq": 11,
+     "idx": 0,
+     "kind": "ticket",
+     "data": {
+      "note": "auto-refunded $100.00",
+      "status": "resolved",
+      "ticket": "T-1042"
+     }
+    }
+   ],
+   "effects": [
+    {
+     "id": 7,
+     "key": "rw_1d18544728cac713e77186b1",
+     "kind": "email",
+     "payload": {
+      "to": "cus_ada",
+      "body": "Refunded $100.00 for order ord_1977.",
+      "subject": "Refund issued"
+     },
+     "payload_hash": "86200aa41c28ebe1",
+     "response": {
+      "to": "cus_ada",
+      "status": "queued",
+      "message_id": "msg_9ff7fae188"
+     },
+     "deliveries": 1,
+     "created_at": "2026-12-29T22:01:17.003323-05:00"
+    }
+   ]
+  }
+ ]
+}

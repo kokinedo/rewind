@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>rewind: recorded run</title>
+<style>
+:root {
+  --bg: #0b0b0b; --panel: #111111; --raise: #161616; --text: #ebebeb; --muted: #8a8a8a; --faint: #5c5c5c;
+  --border: #262626; --accent: #6f9aa5; --accent-dim: rgba(111,154,165,.14);
+  --w1: #6f9aa5; --w2: #c9a36b; --w3: #a394cf; --w4: #7fb08a;
+  --danger: #d9675f; --danger-dim: rgba(217,103,95,.12); --ok: #7fb08a;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); color-scheme: dark; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.mono { font-family: var(--mono); }
+.muted { color: var(--muted); }
+.wrap { max-width: 1200px; margin: 0 auto; padding: 16px; }
+
+header.top { display: flex; align-items: baseline; gap: 10px 14px; flex-wrap: wrap; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.brand { font: 600 17px/1 var(--mono); letter-spacing: -.01em; }
+.brand i { color: var(--accent); font-style: normal; }
+.tagline { color: var(--muted); font-size: 13px; }
+.rec { margin-left: auto; font: 11px/1 var(--mono); color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 5px 9px; white-space: nowrap; }
+.rec::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--muted); margin-right: 6px; vertical-align: 1px; }
+
+.scenario { margin: 14px 0 12px; font-size: 13px; color: var(--muted); max-width: 78ch; }
+.scenario b { color: var(--text); font-weight: 500; }
+
+/* branches */
+.branches { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.branch { border: 1px solid var(--border); border-radius: 8px; padding: 9px 10px; background: var(--panel); display: block; min-width: 0; transition: border-color .15s, background .15s; }
+.branch:hover { border-color: #3a3a3a; }
+.branch[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-dim); }
+.branch .n { font: 11px/1 var(--mono); color: var(--muted); display: flex; gap: 6px; align-items: center; }
+.branch .n b { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; border: 1px solid currentColor; font-weight: 500; font-size: 10px; }
+.branch[aria-pressed="true"] .n { color: var(--accent); }
+.branch .t { font-size: 13px; font-weight: 500; margin-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.branch .o { font: 12px/1.3 var(--mono); color: var(--muted); margin-top: 3px; }
+.branch .o em { font-style: normal; color: var(--text); }
+
+.graph { margin-top: 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); padding: 6px 8px 2px; }
+.graph svg { display: block; width: 100%; height: auto; overflow: visible; }
+.graph .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font: 11px/1.6 var(--mono); color: var(--muted); padding: 2px 2px 6px; }
+.graph .legend span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; background: var(--c, var(--muted)); vertical-align: 0; }
+.graph .legend .kx::before { content: "✕"; background: none; color: var(--danger); width: auto; height: auto; font-size: 10px; }
+.dot { cursor: pointer; }
+
+/* transport */
+.transport { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; margin-top: 12px; }
+.btns { display: flex; gap: 6px; }
+.btn { border: 1px solid var(--border); border-radius: 7px; background: var(--panel); height: 34px; min-width: 34px; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; }
+.btn:hover { border-color: #3a3a3a; background: var(--raise); }
+.btn.primary { border-color: var(--accent); color: var(--bg); background: var(--accent); font-weight: 600; min-width: 84px; }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn svg { width: 12px; height: 12px; fill: currentColor; }
+input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 34px; background: transparent; margin: 0; cursor: pointer; }
+input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--accent) var(--p, 0%), var(--border) var(--p, 0%)); }
+input[type=range]::-moz-range-track { height: 4px; border-radius: 2px; background: var(--border); }
+input[type=range]::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--accent); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--text); margin-top: -5px; border: 0; }
+input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--text); border: 0; }
+.count { font: 12px/1 var(--mono); color: var(--muted); white-space: nowrap; }
+.caption { margin-top: 8px; min-height: 42px; padding: 9px 12px; border: 1px solid var(--border); border-left: 2px solid var(--accent); border-radius: 6px; background: var(--panel); font-size: 13px; }
+.caption.bad { border-left-color: var(--danger); background: var(--danger-dim); }
+.caption .ts { font: 11px/1 var(--mono); color: var(--muted); margin-right: 8px; }
+
+/* main */
+.main { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr); gap: 14px; margin-top: 14px; align-items: start; }
+h2 { font: 500 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+ol.steps { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); overflow: hidden; }
+ol.steps > li + li { border-top: 1px solid var(--border); }
+.step { display: grid; grid-template-columns: 26px 12px minmax(0, 1fr) auto; gap: 0 8px; align-items: center; width: 100%; padding: 8px 10px; min-height: 44px; }
+.step:hover { background: var(--raise); }
+.step[aria-current="true"] { background: var(--accent-dim); box-shadow: inset 2px 0 0 var(--accent); }
+.step .seq { font: 12px/1 var(--mono); color: var(--faint); text-align: right; }
+.step .k { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--wc, var(--muted)); background: var(--wc, var(--muted)); }
+.step.model .k { border-radius: 2px; transform: rotate(45deg) scale(.82); }
+.step.running .k { background: transparent; animation: pulse 1s ease-in-out infinite; }
+.step.lost .k { background: transparent; border-color: var(--danger); }
+@keyframes pulse { 50% { opacity: .35; } }
+.step .body { min-width: 0; }
+.step .name { font: 13px/1.3 var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.step .name .arrow { color: var(--muted); }
+.step .sum { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.step .meta { display: flex; gap: 5px; align-items: center; justify-self: end; }
+.tag { font: 10.5px/1 var(--mono); padding: 3px 5px; border-radius: 4px; border: 1px solid var(--border); color: var(--muted); white-space: nowrap; }
+.tag.w { color: var(--wc); border-color: color-mix(in srgb, var(--wc) 45%, transparent); }
+.tag.ext { color: var(--text); }
+.step.inherited { opacity: .55; }
+.step.inherited .k { background: transparent; }
+.note { padding: 9px 10px 9px 46px; font-size: 12.5px; position: relative; color: var(--text); background: #0e0e0e; }
+.note::before { content: attr(data-g); position: absolute; left: 10px; top: 8px; width: 26px; text-align: right; font: 13px/1.4 var(--mono); color: var(--accent); }
+.note.bad { background: var(--danger-dim); }
+.note.bad::before { color: var(--danger); }
+.note small { display: block; color: var(--muted); font-size: 12px; margin-top: 1px; }
+.empty { padding: 18px 12px; color: var(--muted); font-size: 13px; }
+
+/* detail */
+.detail { border: 1px solid var(--border); border-radius: 8px; background: var(--panel); padding: 12px; position: sticky; top: 12px; }
+.detail h3 { margin: 0; font: 500 14px/1.3 var(--mono); overflow-wrap: anywhere; }
+.detail .tags { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0 2px; }
+.detail .lbl { font: 500 10.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 14px 0 6px; }
+.detail blockquote { margin: 0; padding: 0 0 0 10px; border-left: 2px solid var(--border); color: var(--text); font-size: 13.5px; }
+pre { margin: 0; padding: 9px 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; font: 12px/1.5 var(--mono); color: #cfcfcf; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 230px; overflow-y: auto; }
+pre .s { color: #b9c9a4; } pre .n { color: #d6b98c; } pre .b { color: var(--accent); } pre .key { color: #9fb7be; }
+.guarantee { font-size: 12.5px; color: var(--muted); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; }
+.guarantee b { color: var(--text); font-weight: 500; }
+.guarantee.hot { border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: var(--accent-dim); color: var(--text); }
+ul.attempts { list-style: none; margin: 0; padding: 0; font: 12px/1.6 var(--mono); }
+ul.attempts li { display: flex; gap: 8px; flex-wrap: wrap; padding: 3px 0; }
+ul.attempts .bad { color: var(--danger); } ul.attempts .good { color: var(--ok); }
+.kv { font: 12px/1.6 var(--mono); color: var(--muted); overflow-wrap: anywhere; }
+.kv b { color: var(--text); font-weight: 400; }
+.inh { font-size: 12.5px; border: 1px dashed #3a3a3a; border-radius: 6px; padding: 8px 10px; margin-top: 10px; color: var(--muted); }
+.inh b { color: var(--text); font-weight: 500; }
+
+/* outcomes */
+.outcomes { margin-top: 18px; }
+.tablewrap { border: 1px solid var(--border); border-radius: 8px; background: var(--panel); overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; min-width: 560px; }
+th, td { text-align: left; padding: 8px 10px; white-space: nowrap; }
+th { font: 500 10.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--border); }
+tbody tr + tr td { border-top: 1px solid var(--border); }
+td.num, td.m { font-family: var(--mono); font-size: 12.5px; }
+tr.cur td { background: var(--accent-dim); }
+tr.cur td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
+td .lnk { color: var(--text); text-decoration: underline; text-decoration-color: #444; text-underline-offset: 3px; }
+td .lnk:hover { text-decoration-color: var(--accent); }
+.diff { color: var(--accent); }
+
+details.about { margin-top: 16px; font-size: 12.5px; color: var(--muted); border-top: 1px solid var(--border); padding-top: 12px; }
+details.about summary { cursor: pointer; color: var(--muted); font: 12px/1.4 var(--mono); }
+details.about ul { margin: 8px 0 0; padding-left: 18px; max-width: 86ch; }
+details.about li { margin: 3px 0; }
+
+@media (max-width: 860px) {
+  .branches { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .main { grid-template-columns: minmax(0, 1fr); }
+  .detail { position: static; }
+}
+@media (max-width: 520px) {
+  .wrap { padding: 12px; }
+  .tagline { display: none; }
+  .transport { grid-template-columns: 1fr auto; }
+  .transport .scrub { grid-column: 1 / -1; grid-row: 2; }
+  .step { grid-template-columns: 20px 12px minmax(0, 1fr) auto; gap: 0 7px; padding: 8px; }
+  .step .meta .fence, .step .meta .cls { display: none; }
+  .note { padding-left: 40px; }
+  .note::before { left: 6px; }
+  .branch .t { white-space: normal; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <span class="brand">rewind<i>.</i></span>
+    <span class="tagline">A durable agent runtime with time travel</span>
+    <span class="rec" title="This page replays a recording of a real execution. Nothing is running live.">Recorded run</span>
+  </header>
+
+  <p class="scenario" id="scenario"></p>
+
+  <nav class="branches" id="branches" aria-label="Recorded runs: the original and its forks"></nav>
+
+  <div class="graph" aria-hidden="true">
+    <svg id="graph" role="img"></svg>
+    <div class="legend" id="legend"></div>
+  </div>
+
+  <div class="transport">
+    <div class="btns">
+      <button class="btn primary" id="play" type="button"></button>
+      <button class="btn" id="prev" type="button" aria-label="Previous event"><svg viewBox="0 0 12 12"><path d="M9.5 1v10L3 6z"/><rect x="1.5" y="1" width="1.6" height="10"/></svg></button>
+      <button class="btn" id="next" type="button" aria-label="Next event"><svg viewBox="0 0 12 12"><path d="M2.5 1v10L9 6z"/><rect x="8.9" y="1" width="1.6" height="10"/></svg></button>
+    </div>
+    <div class="scrub"><input type="range" id="scrub" min="0" max="1" value="0" step="1" aria-label="Scrub through the run's events"></div>
+    <div class="count" id="count"></div>
+  </div>
+  <div class="caption" id="caption" role="status" aria-live="polite"></div>
+
+  <div class="main">
+    <section aria-labelledby="h-journal">
+      <h2 id="h-journal">Journal</h2>
+      <ol class="steps" id="steps"></ol>
+    </section>
+    <section aria-labelledby="h-detail">
+      <h2 id="h-detail">Step detail</h2>
+      <div class="detail" id="detail"></div>
+    </section>
+  </div>
+
+  <section class="outcomes" aria-labelledby="h-out">
+    <h2 id="h-out">Same ticket, four histories</h2>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Run</th><th>Model</th><th>Shares</th><th>Refunded</th><th>Outcome</th><th>Risk checked</th><th>Ledger</th></tr></thead>
+      <tbody id="outcomes"></tbody>
+    </table></div>
+  </section>
+
+  <details class="about">
+    <summary>About this recording</summary>
+    <ul id="about"></ul>
+  </details>
+</div>
+
+<script src="recording.js"></script>
+<script>
+(function () {
+  "use strict";
+  var REC = window.REWIND_RECORDING;
+  var $ = function (id) { return document.getElementById(id); };
+  if (!REC) { $("caption").textContent = "recording.js did not load."; return; }
+  var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+  var usd = function (c) { return "$" + (c / 100).toFixed(2); };
+  var clock = function (iso) { return iso.slice(11, 23); };
+
+  var effectOf = {};
+  REC.meta.tools.forEach(function (t) { effectOf[t.name] = t.effect; });
+  var workerIds = [];
+  REC.runs.forEach(function (r) { r.journal.forEach(function (e) { if (workerIds.indexOf(e.worker_id) < 0) workerIds.push(e.worker_id); }); r.events.forEach(function (e) { if (e.worker_id && workerIds.indexOf(e.worker_id) < 0) workerIds.push(e.worker_id); }); });
+  workerIds.sort();
+  var wcolor = function (w) { return "var(--w" + ((workerIds.indexOf(w) % 4) + 1) + ")"; };
+  var root = REC.runs[0];
+
+  // ---- frames: the events a run's playback steps through ----
+  REC.runs.forEach(function (r, i) {
+    r.index = i;
+    r.isFork = !!r.run.parent_id;
+    r.forkSeq = r.run.fork_seq || 0;
+    var killed = false;
+    r.frames = r.events.filter(function (ev) {
+      if (ev.type === "worker_killed") killed = true;
+      if (ev.type === "worker_started") return killed && !ev.run_id; // only the restart after the kill is part of the story
+      return ev.type !== "lease_released" && ev.type !== "step_retry";
+    });
+    r.effectByKey = {};
+    r.effects.forEach(function (e) { r.effectByKey[e.key] = e; });
+  });
+
+  function action(entry) { return entry.kind === "model" ? entry.result : null; }
+
+  function summary(e) {
+    var r = e.result || {};
+    if (e.kind === "model") return r.thought || "";
+    switch (e.name) {
+      case "orders.lookup": return usd(r.total_cents) + " · " + r.items.map(function (i) { return i.name.toLowerCase(); }).join(" + ") + " · delivered " + r.delivered_days_ago + " days ago";
+      case "policy.check": return (r.eligible ? "eligible" : "not eligible") + " · auto-approve up to " + usd(r.auto_approve_limit_cents);
+      case "risk.score": return "risk " + r.score + " of 100 · " + r.level;
+      case "payments.refund": return usd(r.amount_cents) + " refunded · " + r.refund_id;
+      case "ledger.post": return "refunds account + " + usd(r.amount_cents);
+      case "email.send": return "queued for " + r.to + " · " + r.message_id;
+      case "ticket.update": return "ticket " + r.ticket + " → " + r.status;
+    }
+    return "";
+  }
+
+  // ---- state ----
+  var cur = root, frame = 0, playing = false, timer = null, pinned = null, speed = 1;
+
+  // state of the current run after applying frames[0..frame]
+  function stateAt(run, f) {
+    var st = { steps: {}, order: [], notes: [], completed: false, last: null, owner: null, fence: 0 };
+    function step(seq) {
+      if (!st.steps[seq]) { st.steps[seq] = { seq: seq, attempts: [], committed: false }; st.order.push(seq); }
+      return st.steps[seq];
+    }
+    if (run.isFork) for (var i = 0; i < run.forkSeq; i++) { var s = step(i); s.committed = true; s.inherited = true; }
+    for (var k = 0; k <= f && k < run.frames.length; k++) {
+      var ev = run.frames[k], d = ev.data || {};
+      st.last = ev;
+      switch (ev.type) {
+        case "lease_acquired":
+          st.owner = ev.worker_id; st.fence = ev.fence;
+          if (d.takeover) st.notes.push({ at: ev.seq, kind: "takeover", ev: ev, frame: k });
+          break;
+        case "step_started":
+          step(ev.seq).attempts.push({ worker: ev.worker_id, fence: ev.fence, started: ev.at, state: "running" });
+          break;
+        case "step_committed":
+          var sp = step(ev.seq); sp.committed = true; sp.committedAt = ev.at;
+          var a = sp.attempts[sp.attempts.length - 1]; if (a) { a.state = "committed"; a.ended = ev.at; }
+          break;
+        case "worker_killed":
+          var sk = st.steps[ev.seq];
+          if (sk && !sk.committed) { var la = sk.attempts[sk.attempts.length - 1]; if (la && la.worker === ev.worker_id) { la.state = "lost"; la.ended = ev.at; } }
+          st.notes.push({ at: ev.seq, kind: "kill", ev: ev, frame: k });
+          st.owner = null;
+          break;
+        case "effect_deduplicated":
+          st.notes.push({ at: ev.seq, kind: "dedupe", ev: ev, frame: k });
+          step(ev.seq).deduped = true;
+          break;
+        case "worker_started":
+          st.notes.push({ at: st.order.length ? st.order[st.order.length - 1] : null, kind: "restart", ev: ev, frame: k });
+          break;
+        case "run_completed":
+          st.completed = true;
+          break;
+      }
+    }
+    return st;
+  }
+
+  function caption(run, ev) {
+    var d = ev.data || {}, e = run.journal[ev.seq], w = ev.worker_id, bad = false, t = "";
+    switch (ev.type) {
+      case "run_created": t = "Run created with model <b>" + esc(d.model) + "</b>. It sits in Postgres until a worker leases it."; break;
+      case "run_forked": t = "Forked from the original at step " + d.at_seq + ". Steps 0–" + (d.at_seq - 1) + " are shared by reference: this fork is one new row, no journal rows were copied."; break;
+      case "lease_acquired":
+        if (d.takeover) t = "<b>" + w + "</b> takes over. The lease held by " + esc(d.previous_owner) + " expired, so the run is leased again with fence " + (ev.fence - 1) + " → <b>" + ev.fence + "</b>. It resumes at step " + ev.seq + "; steps 0–" + (ev.seq - 1) + " come from the journal and are not executed again.";
+        else if (run.isFork) t = "<b>" + w + "</b> leases the fork (fence " + ev.fence + ") and starts executing at step " + ev.seq + ". Everything before it is read from the journal.";
+        else t = "<b>" + w + "</b> leases the run (fence " + ev.fence + ") and starts executing.";
+        break;
+      case "step_started":
+        if (d.kind === "model") t = "Step " + ev.seq + ": " + w + " asks <b>" + esc(d.name) + "</b> what to do next.";
+        else t = "Step " + ev.seq + ": " + w + " calls <b>" + esc(d.name) + "</b> with idempotency key <span class='mono'>" + esc(d.idem_key) + "</span>.";
+        break;
+      case "step_committed":
+        if (!e) { t = "Step " + ev.seq + " committed."; break; }
+        if (e.kind === "model") { var a = e.result; t = "Step " + ev.seq + " journaled: " + (a.finish ? "the model is <b>finished</b>." : "the model wants <b>" + esc(a.tool) + "</b>. The decision is durable before anything acts on it."); }
+        else t = "Step " + ev.seq + " journaled: <b>" + esc(e.name) + "</b> → " + esc(summary(e)) + ".";
+        break;
+      case "worker_killed":
+        bad = true;
+        t = "<b>" + w + " is killed</b> in the middle of step " + ev.seq + (e ? " (" + esc(e.name) + ")" : "") + ". The process is gone. " +
+          (run.effectByKey[(e || {}).idem_key] ? "The payment service has already applied the refund, but the step was never journaled." : "The step was never journaled.");
+        break;
+      case "effect_deduplicated": t = "The payment service recognises the idempotency key and returns the <b>original refund</b> instead of making a second one. Delivered twice, applied once."; break;
+      case "worker_started": t = w + " restarts as a new process. There is nothing for it to resume: the run belongs to another worker now, under a higher fence."; break;
+      case "run_completed": t = "Run completed by " + w + ". Final output is journaled with the last step."; break;
+      default: t = esc(ev.type);
+    }
+    return { html: t, bad: bad };
+  }
+
+  // ---- render ----
+  function renderBranches() {
+    $("branches").innerHTML = REC.runs.map(function (r, i) {
+      var o = r.run.output || {};
+      return "<button class='branch' type='button' data-i='" + i + "' aria-pressed='" + (r === cur) + "'>" +
+        "<span class='n'><b>" + (i + 1) + "</b>" + (r.isFork ? "fork at step " + r.forkSeq : "original") + "</span>" +
+        "<div class='t'>" + esc(r.isFork ? r.label.replace(/^Fork at step \d+ → /, "→ ") : "careful") + "</div>" +
+        "<div class='o'><em>" + usd(o.refunded_cents || 0) + "</em> · " + esc(o.decision || "") + "</div></button>";
+    }).join("");
+  }
+
+  function renderGraph() {
+    var svg = $("graph"), W = Math.max(280, svg.parentNode.clientWidth - 16);
+    var maxLen = Math.max.apply(null, REC.runs.map(function (r) { return r.journal.length; }));
+    var padL = 22, padR = 10, rowH = 24, top = 22;
+    var dx = (W - padL - padR) / (maxLen - 1), rad = Math.max(3.5, Math.min(6, dx / 4));
+    var H = top + rowH * REC.runs.length + 2;
+    var x = function (s) { return padL + s * dx; }, y = function (i) { return top + i * rowH; };
+    var st = stateAt(cur, frame), out = [];
+    for (var s = 0; s < maxLen; s += (dx < 26 ? 2 : 1)) out.push("<text x='" + x(s) + "' y='10' text-anchor='middle' font-family='ui-monospace,Consolas,monospace' font-size='9.5' fill='#5c5c5c'>" + s + "</text>");
+    REC.runs.forEach(function (r, i) {
+      var on = r === cur, op = on ? 1 : .38, from = r.isFork ? r.forkSeq : 0, last = r.journal.length - 1;
+      out.push("<g opacity='" + op + "'>");
+      out.push("<text x='4' y='" + (y(i) + 3.5) + "' font-family='ui-monospace,Consolas,monospace' font-size='10' fill='" + (on ? "#6f9aa5" : "#8a8a8a") + "'>" + (i + 1) + "</text>");
+      if (r.isFork) out.push("<path d='M" + x(from - 1) + " " + y(0) + " C" + x(from - .5) + " " + y(0) + "," + x(from - .5) + " " + y(i) + "," + x(from) + " " + y(i) + "' fill='none' stroke='#3a3a3a' stroke-width='1.5'/>");
+      if (last > from) out.push("<line x1='" + x(from) + "' y1='" + y(i) + "' x2='" + x(last) + "' y2='" + y(i) + "' stroke='#3a3a3a' stroke-width='1.5'/>");
+      for (var q = from; q <= last; q++) {
+        var e = r.journal[q], done = !on || (st.steps[q] && st.steps[q].committed), sel = on && selectedSeq() === q, c = wcolor(e.worker_id);
+        var sh = e.kind === "model"
+          ? "<rect x='" + (x(q) - rad * .82) + "' y='" + (y(i) - rad * .82) + "' width='" + rad * 1.64 + "' height='" + rad * 1.64 + "' transform='rotate(45 " + x(q) + " " + y(i) + ")' "
+          : "<circle cx='" + x(q) + "' cy='" + y(i) + "' r='" + rad + "' ";
+        out.push(sh + "class='dot' data-i='" + i + "' data-s='" + q + "' fill='" + (done ? c : "#0b0b0b") + "' stroke='" + (done ? c : "#3a3a3a") + "' stroke-width='1.5'/>");
+        if (sel) out.push("<circle cx='" + x(q) + "' cy='" + y(i) + "' r='" + (rad + 4.5) + "' fill='none' stroke='#ebebeb' stroke-width='1'/>");
+      }
+      r.frames.forEach(function (ev, k) {
+        if (ev.type === "worker_killed" && (!on || k <= frame)) out.push("<text x='" + x(ev.seq - .5) + "' y='" + (y(i) + 4) + "' text-anchor='middle' font-size='12' font-weight='700' fill='#d9675f'>✕</text>");
+      });
+      out.push("</g>");
+    });
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+    svg.innerHTML = out.join("");
+  }
+
+  function selectedSeq() {
+    if (pinned !== null) return pinned;
+    var st = stateAt(cur, frame);
+    var ev = st.last;
+    if (ev && (ev.type === "step_started" || ev.type === "step_committed" || ev.type === "worker_killed" || ev.type === "effect_deduplicated" || ev.type === "run_completed") && st.steps[ev.seq]) return ev.seq;
+    if (ev && ev.type === "lease_acquired" && st.steps[ev.seq]) return ev.seq;
+    for (var i = st.order.length - 1; i >= 0; i--) if (!st.steps[st.order[i]].inherited) return st.order[i];
+    return st.order.length ? st.order[st.order.length - 1] : null;
+  }
+
+  function noteHTML(run, n) {
+    var ev = n.ev, d = ev.data || {};
+    if (n.kind === "kill") return "<li class='note bad' data-g='✕'><b>" + ev.worker_id + " killed</b> mid-step. Its lease (fence " + ev.fence + ") is orphaned.<small>Nothing is cleaned up. The run waits for the lease to expire.</small></li>";
+    if (n.kind === "takeover") return "<li class='note' data-g='⇄'><b>" + ev.worker_id + " takes over</b> · fence " + (ev.fence - 1) + " → " + ev.fence + "<small>Resumes at step " + ev.seq + " from the journal. A late write from " + esc(d.previous_owner) + " would now be rejected.</small></li>";
+    if (n.kind === "dedupe") return "<li class='note' data-g='≡'><b>Same idempotency key, same refund.</b><small>The payment service returned the original result. Delivered twice, applied once.</small></li>";
+    if (n.kind === "restart") return "<li class='note' data-g='↻'>" + ev.worker_id + " restarted as a new process.<small>It has nothing to resume. The run is owned under a higher fence.</small></li>";
+    return "";
+  }
+
+  function renderSteps() {
+    var st = stateAt(cur, frame), sel = selectedSeq(), html = [];
+    if (!st.order.length) html.push("<li class='empty'>No steps yet. The run is waiting for a worker to lease it.</li>");
+    st.order.forEach(function (seq) {
+      var s = st.steps[seq], e = cur.journal[seq];
+      if (cur.isFork && seq === cur.forkSeq) html.push("<li class='note' data-g='⑂'><b>The journal diverges here.</b><small>Steps 0–" + (seq - 1) + " above are the original's rows, read by reference. From step " + seq + " this fork writes its own.</small></li>");
+      st.notes.forEach(function (n) { if (n.at === seq && n.kind === "takeover") html.push(noteHTML(cur, n)); });
+      var att = s.attempts[s.attempts.length - 1];
+      var worker = s.committed ? e.worker_id : (att ? att.worker : "");
+      var cls = "step " + e.kind + (s.inherited ? " inherited" : "") + (!s.committed ? (att && att.state === "lost" ? " lost" : " running") : "");
+      var a = action(e), name, sum;
+      if (!s.committed) { name = esc(e.name); sum = att && att.state === "lost" ? "attempt lost: worker killed before the step was journaled" : (e.kind === "model" ? "thinking…" : "executing…"); }
+      else if (e.kind === "model") { name = esc(e.name) + " <span class='arrow'>→</span> " + (a.finish ? "finish" : esc(a.tool)); sum = esc(a.thought || ""); }
+      else { name = esc(e.name); sum = esc(summary(e)); }
+      var eff = e.kind === "tool" ? effectOf[e.name] : "";
+      html.push("<li><button type='button' class='" + cls + "' style='--wc:" + wcolor(worker) + "' data-seq='" + seq + "' aria-current='" + (seq === sel) + "'>" +
+        "<span class='seq'>" + seq + "</span><span class='k'></span>" +
+        "<span class='body'><div class='name'>" + name + "</div><div class='sum'>" + sum + "</div></span>" +
+        "<span class='meta'>" + (eff && eff !== "pure" ? "<span class='tag cls" + (eff === "external" ? " ext" : "") + "'>" + eff + "</span>" : "") +
+        (worker ? "<span class='tag w'>" + worker + "</span>" : "") + (s.committed ? "<span class='tag fence'>f" + e.fence + "</span>" : "") + "</span></button></li>");
+      st.notes.forEach(function (n) { if (n.at === seq && n.kind !== "takeover") html.push(noteHTML(cur, n)); });
+    });
+    st.notes.forEach(function (n) { if (n.at === null) html.push(noteHTML(cur, n)); });
+    if (cur.isFork && st.order.length === cur.forkSeq && cur.forkSeq > 0) html.push("<li class='note' data-g='⑂'><b>The journal diverges here.</b><small>Everything above is inherited. The fork has not executed anything yet.</small></li>");
+    $("steps").innerHTML = html.join("");
+  }
+
+  function json(v) {
+    return esc(JSON.stringify(v, null, 2))
+      .replace(/(&quot;(?:[^&]|&(?!quot;))*&quot;)(\s*:)?/g, function (m, s, colon) { return colon ? "<span class='key'>" + s + "</span>" + colon : "<span class='s'>" + s + "</span>"; })
+      .replace(/\b(true|false|null)\b/g, "<span class='b'>$1</span>")
+      .replace(/(:\s)(-?\d+(?:\.\d+)?)/g, "$1<span class='n'>$2</span>");
+  }
+
+  function renderDetail() {
+    var st = stateAt(cur, frame), seq = selectedSeq(), box = $("detail");
+    if (seq === null) { box.innerHTML = "<p class='muted' style='margin:0'>Press play, or pick a step.</p>"; return; }
+    var s = st.steps[seq], e = cur.journal[seq], h = [];
+    var eff = e.kind === "tool" ? effectOf[e.name] : null;
+    h.push("<h3>Step " + seq + " · " + (e.kind === "model" ? "model call" : "tool call") + " · " + esc(e.name) + "</h3>");
+    h.push("<div class='tags'>" + (s.committed ? "<span class='tag w' style='--wc:" + wcolor(e.worker_id) + "'>executed by " + e.worker_id + "</span><span class='tag'>fence " + e.fence + "</span><span class='tag'>committed " + clock(e.committed_at) + "</span>" : "<span class='tag'>not journaled yet</span>") +
+      (eff ? "<span class='tag" + (eff === "external" ? " ext" : "") + "'>" + eff + " effect</span>" : "") + "</div>");
+    if (s.inherited) h.push("<div class='inh'><b>Inherited from " + esc(e.run_id) + ".</b> This fork reads the step from the original's journal. It was not executed again, so no model was called and no effect was repeated.</div>");
+    if (!s.committed) {
+      var la = s.attempts[s.attempts.length - 1];
+      h.push("<div class='lbl'>Status</div><div class='guarantee'>" + (la && la.state === "lost" ? "<b>" + la.worker + " was killed during this step.</b> Nothing was journaled, so as far as the run is concerned the step has not happened. Whoever leases the run next will execute it, with the same idempotency key." : "In flight on " + (la ? la.worker : "a worker") + ". Its result does not exist for the run until it is journaled.") + "</div>");
+    } else if (e.kind === "model") {
+      var a = e.result;
+      if (a.thought) h.push("<div class='lbl'>Reasoning</div><blockquote>" + esc(a.thought) + "</blockquote>");
+      if (a.finish) h.push("<div class='lbl'>Final output</div><pre>" + json(a.output) + "</pre>");
+      else h.push("<div class='lbl'>Decision: call " + esc(a.tool) + "</div><pre>" + json(a.args) + "</pre>");
+      h.push("<div class='lbl'>Model saw</div><div class='kv'>" + e.request.history_len + " prior steps · input digest <b>" + esc(e.request.input_digest) + "</b></div>");
+    } else {
+      h.push("<div class='lbl'>Arguments</div><pre>" + json(e.request.args) + "</pre>");
+      h.push("<div class='lbl'>Result</div><pre>" + json(e.result) + "</pre>");
+      var rec = cur.effectByKey[e.idem_key] || root.effectByKey[e.idem_key];
+      var g = "";
+      if (eff === "external") {
+        g = "<b>External system.</b> Delivered at least once under a stable key; the receiver deduplicates.";
+        if (rec) g += " This effect was <b>delivered " + rec.deliveries + "×</b> and <b>applied 1×</b>.";
+      } else if (eff === "local") g = "<b>Same Postgres as the journal.</b> The row was written in the same transaction as this journal entry: both exist or neither does.";
+      else g = "<b>No side effect.</b> Re-running it after a crash is harmless.";
+      h.push("<div class='lbl'>Guarantee</div><div class='guarantee" + (rec && rec.deliveries > 1 ? " hot" : "") + "'>" + g + "</div>");
+      h.push("<div class='lbl'>Idempotency key</div><div class='kv'><b>" + esc(e.idem_key) + "</b><br>derived from (" + esc(e.run_id) + ", step " + seq + ") and nothing else</div>");
+    }
+    if (s.attempts.length) {
+      h.push("<div class='lbl'>Attempts</div><ul class='attempts'>" + s.attempts.map(function (a) {
+        var tail = a.state === "committed" ? "<span class='good'>journaled " + clock(a.ended) + "</span>" : a.state === "lost" ? "<span class='bad'>killed " + clock(a.ended) + ", never journaled</span>" : "<span class='muted'>running</span>";
+        return "<li><span style='color:" + wcolor(a.worker) + "'>" + a.worker + "</span><span class='muted'>fence " + a.fence + "</span><span class='muted'>started " + clock(a.started) + "</span>" + tail + "</li>";
+      }).join("") + "</ul>");
+    }
+    box.innerHTML = h.join("");
+  }
+
+  function renderOutcomes() {
+    var ro = root.run.output || {};
+    $("outcomes").innerHTML = REC.runs.map(function (r, i) {
+      var o = r.run.output || {}, d = function (k, txt) { return r !== root && o[k] !== ro[k] ? "<span class='diff'>" + txt + "</span>" : txt; };
+      var shares = r.isFork ? "steps 0–" + (r.forkSeq - 1) : "none";
+      var input = r.run.input.operator_override ? " + override" : "";
+      return "<tr class='" + (r === cur ? "cur" : "") + "'><td><button type='button' class='lnk' data-i='" + i + "'>" + (i + 1) + " · " + (r.isFork ? "fork at step " + r.forkSeq : "original") + "</button></td>" +
+        "<td class='m'>" + esc(r.run.model) + input + "</td><td class='m'>" + shares + "</td>" +
+        "<td class='num'>" + d("refunded_cents", usd(o.refunded_cents || 0)) + "</td><td class='m'>" + d("decision", esc(o.decision || "")) + (o.pending_review_cents ? " <span class='muted'>(" + usd(o.pending_review_cents) + " to review)</span>" : "") + "</td>" +
+        "<td class='m'>" + d("risk_checked", o.risk_checked ? "yes" : "no") + "</td><td class='m'>" + d("ledger_posted", o.ledger_posted ? "posted" : "not posted") + "</td></tr>";
+    }).join("");
+  }
+
+  function renderTransport() {
+    var n = cur.frames.length - 1, ev = cur.frames[frame], c = caption(cur, ev);
+    var sc = $("scrub");
+    sc.max = n; sc.value = frame; sc.style.setProperty("--p", (n ? frame / n * 100 : 0) + "%");
+    sc.setAttribute("aria-valuetext", "event " + (frame + 1) + " of " + (n + 1));
+    $("count").textContent = (frame + 1) + " / " + (n + 1);
+    var cap = $("caption");
+    cap.className = "caption" + (c.bad ? " bad" : "");
+    cap.innerHTML = "<span class='ts'>" + clock(ev.at) + "</span>" + c.html;
+    var atEnd = frame >= n;
+    $("play").innerHTML = playing ? "<svg viewBox='0 0 12 12'><rect x='2' y='1' width='3' height='10'/><rect x='7' y='1' width='3' height='10'/></svg>Pause"
+      : "<svg viewBox='0 0 12 12'><path d='M2.5 1v10l8-5z'/></svg>" + (atEnd ? "Replay" : "Play");
+    $("play").setAttribute("aria-label", playing ? "Pause playback" : atEnd ? "Replay from the start" : "Play the recording");
+  }
+
+  function render() { renderBranches(); renderGraph(); renderTransport(); renderSteps(); renderDetail(); renderOutcomes(); }
+
+  // ---- control ----
+  function stop() { playing = false; if (timer) { clearTimeout(timer); timer = null; } }
+  function schedule() {
+    if (!playing) return;
+    if (frame >= cur.frames.length - 1) { stop(); render(); return; }
+    var a = Date.parse(cur.frames[frame].at), b = Date.parse(cur.frames[frame + 1].at);
+    var wait = Math.max(170, Math.min(1500, (b - a) * .5)) / speed;
+    if (cur.frames[frame].type === "worker_killed") wait = 2200 / speed; // let the kill sink in
+    timer = setTimeout(function () { frame++; pinned = null; render(); schedule(); }, wait);
+  }
+  function play() { if (frame >= cur.frames.length - 1) frame = 0; pinned = null; playing = true; render(); schedule(); }
+  function go(f) { stop(); frame = Math.max(0, Math.min(cur.frames.length - 1, f)); pinned = null; render(); }
+  function frameForStep(run, seq) {
+    for (var k = 0; k < run.frames.length; k++) if (run.frames[k].type === "step_committed" && run.frames[k].seq === seq) return k;
+    return 0;
+  }
+  function selectRun(i, autoplay) {
+    stop(); cur = REC.runs[i]; pinned = null;
+    if (autoplay && !reduced) { frame = 0; play(); } else { frame = cur.frames.length - 1; render(); }
+  }
+
+  $("play").addEventListener("click", function () { if (playing) { stop(); render(); } else play(); });
+  $("prev").addEventListener("click", function () { go(frame - 1); });
+  $("next").addEventListener("click", function () { go(frame + 1); });
+  $("scrub").addEventListener("input", function () { go(+this.value); });
+  $("branches").addEventListener("click", function (ev) { var b = ev.target.closest(".branch"); if (b) { selectRun(+b.dataset.i, true); focusBranch(+b.dataset.i); } });
+  $("outcomes").addEventListener("click", function (ev) { var b = ev.target.closest(".lnk"); if (b) { selectRun(+b.dataset.i, true); focusBranch(+b.dataset.i); } });
+  function focusBranch(i) { var b = $("branches").children[i]; if (b) b.focus({ preventScroll: true }); }
+  $("steps").addEventListener("click", function (ev) {
+    var b = ev.target.closest(".step"); if (!b) return;
+    stop(); pinned = +b.dataset.seq; render();
+    var again = $("steps").querySelector("[data-seq='" + pinned + "']"); if (again) again.focus({ preventScroll: true });
+  });
+  $("graph").addEventListener("click", function (ev) {
+    var d = ev.target.closest(".dot"); if (!d) return;
+    var i = +d.dataset.i, s = +d.dataset.s; stop(); cur = REC.runs[i];
+    frame = (cur.isFork && s < cur.forkSeq) ? 0 : frameForStep(cur, s); pinned = s; render();
+  });
+  document.addEventListener("keydown", function (ev) {
+    var t = ev.target, tag = t && t.tagName;
+    if (ev.altKey || ev.ctrlKey || ev.metaKey) return;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    if (ev.key === " " && tag !== "BUTTON" && tag !== "SUMMARY") { ev.preventDefault(); $("play").click(); }
+    else if (ev.key === "ArrowRight") { ev.preventDefault(); go(frame + 1); }
+    else if (ev.key === "ArrowLeft") { ev.preventDefault(); go(frame - 1); }
+    else if (/^[1-9]$/.test(ev.key) && REC.runs[+ev.key - 1]) selectRun(+ev.key - 1, true);
+  });
+  var rz; window.addEventListener("resize", function () { clearTimeout(rz); rz = setTimeout(renderGraph, 80); });
+
+  // ---- static bits ----
+  var tk = root.run.input;
+  $("scenario").innerHTML = "Ticket <b>" + esc(tk.ticket) + "</b>: customer " + esc(tk.customer) + " asks for <b>" + usd(tk.requested_cents) + "</b> back because the order " + esc(tk.reason) +
+    ". An agent handles it as a durable run: every model decision and tool call is journaled in Postgres before its result is used. Midway, the worker executing it is <b>killed</b>. Then the finished run is <b>forked</b> at three different steps.";
+  $("legend").innerHTML = workerIds.map(function (w) { return "<span style='--c:" + wcolor(w) + "'>worker " + w + "</span>"; }).join("") +
+    "<span class='kx'>worker killed</span><span style='--c:transparent'>◆ model call &nbsp;● tool call</span>";
+  var m = REC.meta;
+  $("about").innerHTML = m.notes.map(function (n) { return "<li>" + esc(n) + "</li>"; }).join("") +
+    "<li>Recorded " + esc(m.recorded_at.replace("T", " ").replace("Z", " UTC")) + " on " + esc(m.platform) + ", " + esc(m.go_version) + ", Postgres " + esc(m.postgres) + (m.commit ? ", commit " + esc(m.commit) : "") + ".</li>" +
+    "<li>Before this file was written, the recorded world was checked against " + m.invariants.rules_checked + " invariants (for example: every external effect applied exactly once, every fork's prefix identical to its parent's). Violations: " + m.invariants.violations + ".</li>" +
+    "<li>Keyboard: space plays or pauses, left and right arrows step through events, 1 to " + REC.runs.length + " switch runs.</li>";
+
+  // Start: play the original once, unless the visitor prefers no motion.
+  if (reduced) { frame = cur.frames.length - 1; render(); }
+  else { render(); setTimeout(function () { if (!playing && frame === 0) play(); }, 900); }
+})();
+</script>
+</body>
+</html>

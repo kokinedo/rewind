@@ -24,8 +24,15 @@ func open(t *testing.T) *Store {
 }
 
 func TestConformance(t *testing.T) {
+	// One database for the whole suite, emptied before each case.
+	s := open(t)
 	storetest.Run(t, storetest.Harness{
-		New:    func(t *testing.T) core.Store { return open(t) },
+		New: func(t *testing.T) core.Store {
+			if err := s.Reset(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			return s
+		},
 		Elapse: time.Sleep,
 		TTL:    150 * time.Millisecond,
 	})
