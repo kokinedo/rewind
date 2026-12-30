@@ -1,0 +1,53 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: rewind
+          POSTGRES_PASSWORD: rewind
+          POSTGRES_DB: rewind
+        ports:
+          - 5441:5432
+        options: >-
+          --health-cmd "pg_isready -U rewind -d rewind"
+          --health-interval 2s
+          --health-timeout 2s
+          --health-retries 30
+    env:
+      REWIND_TEST_DSN: postgres://rewind:rewind@localhost:5441/rewind?sslmode=disable
+      # Fail, do not skip, if Postgres is missing.
+      REWIND_REQUIRE_PG: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: gofmt
+        run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+      - name: vet
+        run: go vet ./...
+      - name: unit, conformance and simulator tests (race detector)
+        run: go test -race -count=1 $(go list ./... | grep -v /internal/e2e)
+        env:
+          REWIND_SIM_SEEDS: "300"
+      - name: real-process end-to-end and chaos tests
+        run: go test -count=1 -v ./internal/e2e
+      - name: simulator, 5000 seeds
+        run: go run ./cmd/rewind sim --seeds 5000
+      - name: demo bundle makes no network requests and is under 3 MB
+        run: |
+          ! grep -nE '(src|href)="https?://|fetch\(|XMLHttpRequest|@import' demo/index.html
+          test "$(du -sb demo | cut -f1)" -lt 3000000
