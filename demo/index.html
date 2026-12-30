@@ -11,6 +11,7 @@
   --w1: #6f9aa5; --w2: #c9a36b; --w3: #a394cf; --w4: #7fb08a;
   --danger: #d9675f; --danger-dim: rgba(217,103,95,.12); --ok: #7fb08a;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --ph: 540px;
   --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 }
 * { box-sizing: border-box; }
@@ -34,9 +35,10 @@ header.top { display: flex; align-items: baseline; gap: 10px 14px; flex-wrap: wr
 
 /* branches */
 .branches { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.branch { border: 1px solid var(--border); border-radius: 8px; padding: 9px 10px; background: var(--panel); display: block; min-width: 0; transition: border-color .15s, background .15s; }
+.branch { border: 1px solid var(--border); border-radius: 8px; padding: 9px 10px; background: var(--panel); display: block; min-width: 0; position: relative; }
 .branch:hover { border-color: #3a3a3a; }
-.branch[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-dim); }
+.branch::after { content: ""; position: absolute; inset: -1px; border: 1px solid var(--accent); border-radius: 8px; background: var(--accent-dim); opacity: 0; transition: opacity .2s ease-out; pointer-events: none; }
+.branch[aria-pressed="true"]::after { opacity: 1; }
 .branch .n { font: 11px/1 var(--mono); color: var(--muted); display: flex; gap: 6px; align-items: center; }
 .branch .n b { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; border: 1px solid currentColor; font-weight: 500; font-size: 10px; }
 .branch[aria-pressed="true"] .n { color: var(--accent); }
@@ -50,7 +52,28 @@ header.top { display: flex; align-items: baseline; gap: 10px 14px; flex-wrap: wr
 .graph .legend span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; background: var(--c, var(--muted)); vertical-align: 0; }
 .graph .legend .kx::before { content: "✕"; background: none; color: var(--danger); width: auto; height: auto; font-size: 10px; }
 .graph .legend .sh::before { display: none; }
-.dot { cursor: pointer; }
+.run { opacity: .38; transition: opacity .25s ease-out; }
+.run.on { opacity: 1; }
+.run .rl { fill: #8a8a8a; transition: fill .2s; }
+.run.on .rl { fill: #6f9aa5; }
+.track { fill: none; stroke: #232323; stroke-width: 1.5; }
+.prog { fill: none; stroke: #4a4a4a; stroke-width: 1.5; stroke-dasharray: 1; stroke-dashoffset: 0; transition: stroke-dashoffset .32s ease-out; }
+.curve { fill: none; stroke: #3a3a3a; stroke-width: 1.5; stroke-dasharray: 1; stroke-dashoffset: 0; transition: stroke .25s; }
+.run.on .curve { stroke: #5c7f88; }
+.curve.draw { animation: draw .55s ease-out both; }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.node { transform-box: fill-box; transform-origin: center; }
+.node.hit { animation: hit .55s ease-out; }
+@keyframes hit { 0% { transform: none; } 14% { transform: translateX(-3px) scale(1.4); } 28% { transform: translateX(3px) scale(1.4); } 44% { transform: translateX(-2px) scale(1.15); } 62% { transform: translateX(2px); } 100% { transform: none; } }
+.dot { cursor: pointer; fill: var(--bg); fill-opacity: 1; stroke: #3a3a3a; stroke-width: 1.5; transition: fill .2s ease-out, stroke .2s ease-out, fill-opacity .2s ease-out; }
+.dot.done { fill: var(--c); stroke: var(--c); }
+.dot.running { stroke: var(--c); animation: pulse 1s ease-in-out infinite; }
+.dot.claimed { fill: var(--c); fill-opacity: .3; stroke: var(--c); transition-duration: .6s; }
+.dot.lost { stroke: var(--danger); }
+.kx { fill: var(--danger); opacity: 0; transform-box: fill-box; transform-origin: center; transform: scale(2); transition: opacity .25s ease-out, transform .25s ease-out; pointer-events: none; }
+.kx.show { opacity: 1; transform: none; }
+.ring { fill: none; stroke: #ebebeb; stroke-width: 1; opacity: 0; pointer-events: none; transition: transform .26s cubic-bezier(.2,.7,.2,1), opacity .2s ease-out; }
+.ring.show { opacity: 1; }
 
 /* transport */
 .transport { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; margin-top: 12px; }
@@ -60,27 +83,46 @@ header.top { display: flex; align-items: baseline; gap: 10px 14px; flex-wrap: wr
 .btn.primary { border-color: var(--accent); color: var(--bg); background: var(--accent); font-weight: 600; min-width: 84px; }
 .btn.primary:hover { filter: brightness(1.08); }
 .btn svg { width: 12px; height: 12px; fill: currentColor; }
-input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 34px; background: transparent; margin: 0; cursor: pointer; }
-input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--accent) var(--p, 0%), var(--border) var(--p, 0%)); }
-input[type=range]::-moz-range-track { height: 4px; border-radius: 2px; background: var(--border); }
-input[type=range]::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--accent); }
-input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--text); margin-top: -5px; border: 0; }
-input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--text); border: 0; }
+#play .ic-pause, #play.is-playing .ic-play { display: none; }
+#play.is-playing .ic-pause { display: block; }
+.scrub { position: relative; height: 34px; overflow: hidden; }
+.scrub input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.rail { position: absolute; left: 11px; right: 11px; top: 15px; height: 4px; border-radius: 2px; background: var(--border); pointer-events: none; }
+.fill { position: absolute; inset: 0; border-radius: 2px; background: var(--accent); transform-origin: 0 50%; transform: scaleX(0); will-change: transform; }
+.thumbrail { position: absolute; inset: 0; will-change: transform; }
+.thumb { position: absolute; left: -7px; top: -5px; width: 14px; height: 14px; border-radius: 50%; background: var(--text); }
+.scrub.glide .fill, .scrub.glide .thumbrail { transition: transform .16s ease-out; }
+.scrub input:focus-visible ~ .rail .thumb { outline: 2px solid var(--accent); outline-offset: 2px; }
 .count { font: 12px/1 var(--mono); color: var(--muted); white-space: nowrap; }
-.caption { margin-top: 8px; min-height: 42px; padding: 9px 12px; border: 1px solid var(--border); border-left: 2px solid var(--accent); border-radius: 6px; background: var(--panel); font-size: 13px; }
-.caption.bad { border-left-color: var(--danger); background: var(--danger-dim); }
+.caption { margin-top: 8px; min-height: 42px; padding: 9px 12px; border: 1px solid var(--border); border-left: 2px solid var(--accent); border-radius: 6px; background: var(--panel); font-size: 13px; position: relative; display: grid; }
+.caption .badlayer { position: absolute; inset: -1px; border-left: 2px solid var(--danger); border-radius: 6px; background: var(--danger-dim); opacity: 0; transition: opacity .25s ease-out; pointer-events: none; }
+.caption.bad .badlayer { opacity: 1; }
+/* every caption of the run sits in the same grid cell, so the box is always as tall as the tallest one */
+.cap { grid-area: 1 / 1; position: relative; opacity: 0; visibility: hidden; transition: opacity .2s ease-out, visibility 0s .2s; }
+.cap.on { opacity: 1; visibility: visible; transition: opacity .2s ease-out; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .caption .ts { font: 11px/1 var(--mono); color: var(--muted); margin-right: 8px; }
 
 /* main */
 .main { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr); gap: 14px; margin-top: 14px; align-items: start; }
 h2 { font: 500 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
-ol.steps { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); overflow: hidden; }
+ol.steps { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); height: var(--ph); overflow-y: auto; overscroll-behavior: contain; position: relative; scrollbar-width: thin; scrollbar-color: #333 transparent; contain: layout paint; }
+ol.steps > li:last-child { border-bottom: 1px solid var(--border); }
+ol.steps > li.enter { animation: rowin .22s ease-out both; }
+@keyframes rowin { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+@keyframes upd { from { opacity: .25; } to { opacity: 1; } }
+@keyframes flash { 0% { opacity: 0; } 20% { opacity: 1; } 100% { opacity: 0; } }
 ol.steps > li + li { border-top: 1px solid var(--border); }
-.step { display: grid; grid-template-columns: 26px 12px minmax(0, 1fr) auto; gap: 0 8px; align-items: center; width: 100%; padding: 8px 10px; min-height: 44px; }
+.step { position: relative; display: grid; grid-template-columns: 26px 12px minmax(0, 1fr) auto; gap: 0 8px; align-items: center; width: 100%; padding: 8px 10px; min-height: 44px; }
 .step:hover { background: var(--raise); }
-.step[aria-current="true"] { background: var(--accent-dim); box-shadow: inset 2px 0 0 var(--accent); }
+.step::before { content: ""; position: absolute; inset: 0; background: var(--accent-dim); box-shadow: inset 2px 0 0 var(--accent); opacity: 0; transition: opacity .2s ease-out; pointer-events: none; }
+.step[aria-current="true"]::before { opacity: 1; }
+.step.hit::after { content: ""; position: absolute; inset: 0; background: rgba(217,103,95,.28); opacity: 0; animation: flash .9s ease-out; pointer-events: none; }
+.step .body.upd { animation: upd .2s ease-out; }
+.step .name, .step .sum { display: block; }
 .step .seq { font: 12px/1 var(--mono); color: var(--faint); text-align: right; }
 .step .k { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--wc, var(--muted)); background: var(--wc, var(--muted)); }
+.step > span { position: relative; }
 .step.model .k { border-radius: 2px; transform: rotate(45deg) scale(.82); }
 .step.running .k { background: transparent; animation: pulse 1s ease-in-out infinite; }
 .step.lost .k { background: transparent; border-color: var(--danger); }
@@ -111,12 +153,15 @@ ol.steps > li + li { border-top: 1px solid var(--border); }
 .orig .mono { color: var(--text); font-size: 12px; }
 
 /* detail */
-.detail { border: 1px solid var(--border); border-radius: 8px; background: var(--panel); padding: 12px; position: sticky; top: 12px; }
+.detail { border: 1px solid var(--border); border-radius: 8px; background: var(--panel); position: relative; height: var(--ph); overflow: hidden; contain: layout paint; }
+.dlayer { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity .18s ease-out, visibility 0s .18s; }
+.dlayer.on { opacity: 1; visibility: visible; transition: opacity .18s ease-out; }
+.dscroll { height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 12px; scrollbar-width: thin; scrollbar-color: #333 transparent; }
 .detail h3 { margin: 0; font: 500 14px/1.3 var(--mono); overflow-wrap: anywhere; }
 .detail .tags { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0 2px; }
 .detail .lbl { font: 500 10.5px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 14px 0 6px; }
 .detail blockquote { margin: 0; padding: 0 0 0 10px; border-left: 2px solid var(--border); color: var(--text); font-size: 13.5px; }
-pre { margin: 0; padding: 9px 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; font: 12px/1.5 var(--mono); color: #cfcfcf; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 230px; overflow-y: auto; }
+pre { margin: 0; padding: 9px 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; font: 12px/1.5 var(--mono); color: #cfcfcf; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 pre .s { color: #b9c9a4; } pre .n { color: #d6b98c; } pre .b { color: var(--accent); } pre .key { color: #9fb7be; }
 .guarantee { font-size: 12.5px; color: var(--muted); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; }
 .guarantee b { color: var(--text); font-weight: 500; }
@@ -151,7 +196,8 @@ details.about li { margin: 3px 0; }
 @media (max-width: 860px) {
   .branches { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .main { grid-template-columns: minmax(0, 1fr); }
-  .detail { position: static; }
+  ol.steps { height: 340px; }
+  .detail { height: 440px; }
 }
 @media (max-width: 520px) {
   .wrap { padding: 12px; }
@@ -177,8 +223,10 @@ details.about li { margin: 3px 0; }
   .branch .t { white-space: normal; }
 }
 @media (prefers-reduced-motion: reduce) {
-  * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+/* while the scrubber is dragged everything lands at once */
+html.snap *, html.snap *::before, html.snap *::after { animation: none !important; transition: none !important; }
 </style>
 </head>
 <body>
@@ -200,14 +248,15 @@ details.about li { margin: 3px 0; }
 
   <div class="transport">
     <div class="btns">
-      <button class="btn primary" id="play" type="button"></button>
+      <button class="btn primary" id="play" type="button"><svg class="ic-play" viewBox="0 0 12 12"><path d="M2.5 1v10l8-5z"/></svg><svg class="ic-pause" viewBox="0 0 12 12"><rect x="2" y="1" width="3" height="10"/><rect x="7" y="1" width="3" height="10"/></svg><span id="playlbl">Play</span></button>
       <button class="btn" id="prev" type="button" aria-label="Previous event"><svg viewBox="0 0 12 12"><path d="M9.5 1v10L3 6z"/><rect x="1.5" y="1" width="1.6" height="10"/></svg></button>
       <button class="btn" id="next" type="button" aria-label="Next event"><svg viewBox="0 0 12 12"><path d="M2.5 1v10L9 6z"/><rect x="8.9" y="1" width="1.6" height="10"/></svg></button>
     </div>
-    <div class="scrub"><input type="range" id="scrub" min="0" max="1" value="0" step="1" aria-label="Scrub through the run's events"></div>
+    <div class="scrub"><input type="range" id="scrub" min="0" max="1" value="0" step="1" aria-label="Scrub through the run's events"><div class="rail" aria-hidden="true"><div class="fill" id="fill"></div><div class="thumbrail" id="thumbrail"><div class="thumb"></div></div></div></div>
     <div class="count" id="count"></div>
   </div>
-  <div class="caption" id="caption" role="status" aria-live="polite"></div>
+  <div class="caption" id="caption"></div>
+  <div class="sr" id="live" role="status" aria-live="polite"></div>
 
   <div class="main">
     <section aria-labelledby="h-journal">
@@ -216,7 +265,7 @@ details.about li { margin: 3px 0; }
     </section>
     <section aria-labelledby="h-detail">
       <h2 id="h-detail">Step detail</h2>
-      <div class="detail" id="detail"></div>
+      <div class="detail" id="detail"><div class="dlayer on"></div><div class="dlayer"></div></div>
     </section>
   </div>
 
@@ -287,11 +336,15 @@ details.about li { margin: 3px 0; }
   }
 
   // ---- state ----
-  var cur = root, frame = 0, playing = false, timer = null, pinned = null, speed = 1;
+  // One clock drives playback: tick() runs on requestAnimationFrame, advances
+  // `frame` when `elapsed` passes `wait`, and moves the scrubber in between.
+  var cur = root, frame = 0, playing = false, pinned = null;
+  var elapsed = 0, wait = 0, lastNow = 0, rafId = 0, scrollPending = false, scrollSmooth = true;
+  var docEl = document.documentElement;
 
   // state of the current run after applying frames[0..frame]
   function stateAt(run, f) {
-    var st = { steps: {}, order: [], notes: [], completed: false, last: null, owner: null, fence: 0 };
+    var st = { steps: {}, order: [], notes: [], completed: false, last: null, owner: null, fence: 0, claim: null };
     function step(seq) {
       if (!st.steps[seq]) { st.steps[seq] = { seq: seq, attempts: [], committed: false }; st.order.push(seq); }
       return st.steps[seq];
@@ -302,7 +355,7 @@ details.about li { margin: 3px 0; }
       st.last = ev;
       switch (ev.type) {
         case "lease_acquired":
-          st.owner = ev.worker_id; st.fence = ev.fence;
+          st.owner = ev.worker_id; st.fence = ev.fence; st.claim = ev.seq;
           if (d.takeover) st.notes.push({ at: ev.seq, kind: "takeover", ev: ev, frame: k });
           break;
         case "step_started":
@@ -365,52 +418,8 @@ details.about li { margin: 3px 0; }
     return { html: t, bad: bad };
   }
 
-  // ---- render ----
-  function renderBranches() {
-    $("branches").innerHTML = REC.runs.map(function (r, i) {
-      var o = r.run.output || {};
-      return "<button class='branch' type='button' data-i='" + i + "' aria-pressed='" + (r === cur) + "'>" +
-        "<span class='n'><b>" + (i + 1) + "</b>" + (r.isFork ? "fork at step " + r.forkSeq : "original") + "</span>" +
-        "<div class='t'>" + esc(r.isFork ? r.label.replace(/^Fork at step \d+ → /, "→ ") : "careful") + "</div>" +
-        "<div class='o'><em>" + usd(o.refunded_cents || 0) + "</em> · " + esc(o.decision || "") + "</div></button>";
-    }).join("");
-  }
-
-  function renderGraph() {
-    var svg = $("graph"), W = Math.max(280, svg.parentNode.clientWidth - 16);
-    var maxLen = Math.max.apply(null, REC.runs.map(function (r) { return r.journal.length; }));
-    var padL = 22, padR = 10, rowH = 24, top = 22;
-    var dx = (W - padL - padR) / (maxLen - 1), rad = Math.max(3.5, Math.min(6, dx / 4));
-    var H = top + rowH * REC.runs.length + 2;
-    var x = function (s) { return padL + s * dx; }, y = function (i) { return top + i * rowH; };
-    var st = stateAt(cur, frame), out = [];
-    for (var s = 0; s < maxLen; s += (dx < 26 ? 2 : 1)) out.push("<text x='" + x(s) + "' y='10' text-anchor='middle' font-family='ui-monospace,Consolas,monospace' font-size='9.5' fill='#5c5c5c'>" + s + "</text>");
-    REC.runs.forEach(function (r, i) {
-      var on = r === cur, op = on ? 1 : .38, from = r.isFork ? r.forkSeq : 0, last = r.journal.length - 1;
-      out.push("<g opacity='" + op + "'>");
-      out.push("<text x='4' y='" + (y(i) + 3.5) + "' font-family='ui-monospace,Consolas,monospace' font-size='10' fill='" + (on ? "#6f9aa5" : "#8a8a8a") + "'>" + (i + 1) + "</text>");
-      if (r.isFork) out.push("<path d='M" + x(from - 1) + " " + y(0) + " C" + x(from - .5) + " " + y(0) + "," + x(from - .5) + " " + y(i) + "," + x(from) + " " + y(i) + "' fill='none' stroke='#3a3a3a' stroke-width='1.5'/>");
-      if (last > from) out.push("<line x1='" + x(from) + "' y1='" + y(i) + "' x2='" + x(last) + "' y2='" + y(i) + "' stroke='#3a3a3a' stroke-width='1.5'/>");
-      for (var q = from; q <= last; q++) {
-        var e = r.journal[q], done = !on || (st.steps[q] && st.steps[q].committed), sel = on && selectedSeq() === q, c = wcolor(e.worker_id);
-        var sh = e.kind === "model"
-          ? "<rect x='" + (x(q) - rad * .82) + "' y='" + (y(i) - rad * .82) + "' width='" + rad * 1.64 + "' height='" + rad * 1.64 + "' transform='rotate(45 " + x(q) + " " + y(i) + ")' "
-          : "<circle cx='" + x(q) + "' cy='" + y(i) + "' r='" + rad + "' ";
-        out.push(sh + "class='dot' data-i='" + i + "' data-s='" + q + "' fill='" + (done ? c : "#0b0b0b") + "' stroke='" + (done ? c : "#3a3a3a") + "' stroke-width='1.5'/>");
-        if (sel) out.push("<circle cx='" + x(q) + "' cy='" + y(i) + "' r='" + (rad + 4.5) + "' fill='none' stroke='#ebebeb' stroke-width='1'/>");
-      }
-      r.frames.forEach(function (ev, k) {
-        if (ev.type === "worker_killed" && (!on || k <= frame)) out.push("<text x='" + x(ev.seq - .5) + "' y='" + (y(i) + 4) + "' text-anchor='middle' font-size='12' font-weight='700' fill='#d9675f'>✕</text>");
-      });
-      out.push("</g>");
-    });
-    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
-    svg.innerHTML = out.join("");
-  }
-
-  function selectedSeq() {
+  function selectedSeq(st) {
     if (pinned !== null) return pinned;
-    var st = stateAt(cur, frame);
     var ev = st.last;
     if (ev && (ev.type === "step_started" || ev.type === "step_committed" || ev.type === "worker_killed" || ev.type === "effect_deduplicated" || ev.type === "run_completed") && st.steps[ev.seq]) return ev.seq;
     if (ev && ev.type === "lease_acquired" && st.steps[ev.seq]) return ev.seq;
@@ -418,61 +427,245 @@ details.about li { margin: 3px 0; }
     return st.order.length ? st.order[st.order.length - 1] : null;
   }
 
-  function noteHTML(run, n) {
-    var ev = n.ev, d = ev.data || {};
-    if (n.kind === "kill") return "<li class='note bad' data-g='✕'><b>" + ev.worker_id + " killed</b> mid-step. Its lease (fence " + ev.fence + ") is orphaned.<small>Nothing is cleaned up. The run waits for the lease to expire.</small></li>";
-    if (n.kind === "takeover") return "<li class='note' data-g='⇄'><b>" + ev.worker_id + " takes over</b> · fence " + (ev.fence - 1) + " → " + ev.fence + "<small>Resumes at step " + ev.seq + " from the journal. A late write from " + esc(d.previous_owner) + " would now be rejected.</small></li>";
-    if (n.kind === "dedupe") return "<li class='note' data-g='≡'><b>Same idempotency key, same refund.</b><small>The payment service returned the original result. Delivered twice, applied once.</small></li>";
-    if (n.kind === "restart") return "<li class='note' data-g='↻'>" + ev.worker_id + " restarted as a new process.<small>It has nothing to resume. The run is owned under a higher fence.</small></li>";
-    return "";
+  function setCls(el, name, on) { if (el.classList.contains(name) !== on) el.classList.toggle(name, on); }
+
+  // ---- branches and outcomes: built once, then only a flag changes ----
+  var branchEls = [], outcomeEls = [];
+  function buildBranches() {
+    $("branches").innerHTML = REC.runs.map(function (r, i) {
+      var o = r.run.output || {};
+      return "<button class='branch' type='button' data-i='" + i + "' aria-pressed='false'>" +
+        "<span class='n'><b>" + (i + 1) + "</b>" + (r.isFork ? "fork at step " + r.forkSeq : "original") + "</span>" +
+        "<div class='t'>" + esc(r.isFork ? r.label.replace(/^Fork at step \d+ → /, "→ ") : "careful") + "</div>" +
+        "<div class='o'><em>" + usd(o.refunded_cents || 0) + "</em> · " + esc(o.decision || "") + "</div></button>";
+    }).join("");
+    branchEls = [].slice.call($("branches").children);
+  }
+  function buildOutcomes() {
+    var ro = root.run.output || {};
+    $("outcomes").innerHTML = REC.runs.map(function (r, i) {
+      var o = r.run.output || {}, d = function (k, txt) { return r !== root && o[k] !== ro[k] ? "<span class='diff'>" + txt + "</span>" : txt; };
+      var shares = r.isFork ? "steps 0–" + (r.forkSeq - 1) : "none";
+      var input = r.run.input.operator_override ? " + override" : "";
+      return "<tr><td><button type='button' class='lnk' data-i='" + i + "'>" + (i + 1) + " · " + (r.isFork ? "fork at step " + r.forkSeq : "original") + "</button></td>" +
+        "<td class='m' data-l='Model'>" + esc(r.run.model) + input + "</td><td class='m' data-l='Shares'>" + shares + "</td>" +
+        "<td class='num' data-l='Refunded'>" + d("refunded_cents", usd(o.refunded_cents || 0)) + "</td><td class='m' data-l='Outcome'>" + d("decision", esc(o.decision || "")) + (o.pending_review_cents ? " <span class='muted'>(" + usd(o.pending_review_cents) + " to review)</span>" : "") + "</td>" +
+        "<td class='m' data-l='Risk checked'>" + d("risk_checked", o.risk_checked ? "yes" : "no") + "</td><td class='m' data-l='Ledger'>" + d("ledger_posted", o.ledger_posted ? "posted" : "not posted") + "</td></tr>";
+    }).join("");
+    outcomeEls = [].slice.call($("outcomes").children);
+  }
+  function updateRunFlags() {
+    REC.runs.forEach(function (r, i) {
+      var on = String(r === cur);
+      if (branchEls[i].getAttribute("aria-pressed") !== on) branchEls[i].setAttribute("aria-pressed", on);
+      setCls(outcomeEls[i], "cur", r === cur);
+    });
   }
 
-  function renderSteps() {
-    var st = stateAt(cur, frame), sel = selectedSeq(), html = [];
-    if (!st.order.length) html.push("<li class='empty'>No steps yet. The run is waiting for a worker to lease it.</li>");
+  // ---- graph: built once (and again on resize), then only classes change ----
+  var G = null, NS = "http://www.w3.org/2000/svg";
+  function S(tag, attrs, parent) {
+    var el = document.createElementNS(NS, tag);
+    for (var k in attrs) el.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(el);
+    return el;
+  }
+  function buildGraph() {
+    var svg = $("graph"), W = Math.max(280, svg.parentNode.clientWidth - 16);
+    var maxLen = Math.max.apply(null, REC.runs.map(function (r) { return r.journal.length; }));
+    var padL = 22, padR = 10, rowH = 24, top = 22;
+    var dx = (W - padL - padR) / (maxLen - 1), rad = Math.max(3.5, Math.min(6, dx / 4));
+    var H = top + rowH * REC.runs.length + 2;
+    var x = function (s) { return padL + s * dx; }, y = function (i) { return top + i * rowH; };
+    var font = "ui-monospace,Consolas,monospace";
+    svg.textContent = "";
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+    G = { runs: [], x: x, y: y };
+    for (var s = 0; s < maxLen; s += (dx < 26 ? 2 : 1)) S("text", { x: x(s), y: 10, "text-anchor": "middle", "font-family": font, "font-size": 9.5, fill: "#5c5c5c" }, svg).textContent = s;
+    REC.runs.forEach(function (r, i) {
+      var from = r.isFork ? r.forkSeq : 0, last = r.journal.length - 1;
+      var R = { g: S("g", { "class": "run" }, svg), from: from, last: last, nodes: {}, kills: [], prog: null, curve: null, p: -1 };
+      S("text", { "class": "rl", x: 4, y: y(i) + 3.5, "font-family": font, "font-size": 10 }, R.g).textContent = i + 1;
+      if (r.isFork) R.curve = S("path", { "class": "curve", pathLength: 1, d: "M" + x(from - 1) + " " + y(0) + " C" + x(from - .5) + " " + y(0) + "," + x(from - .5) + " " + y(i) + "," + x(from) + " " + y(i) }, R.g);
+      if (last > from) {
+        var d = "M" + x(from) + " " + y(i) + " H" + x(last);
+        S("path", { "class": "track", d: d }, R.g);
+        R.prog = S("path", { "class": "prog", pathLength: 1, d: d }, R.g);
+      }
+      for (var q = from; q <= last; q++) {
+        var e = r.journal[q], ng = S("g", { "class": "node" }, R.g);
+        var dot = e.kind === "model"
+          ? S("rect", { x: x(q) - rad * .82, y: y(i) - rad * .82, width: rad * 1.64, height: rad * 1.64, transform: "rotate(45 " + x(q) + " " + y(i) + ")" }, ng)
+          : S("circle", { cx: x(q), cy: y(i), r: rad }, ng);
+        dot.setAttribute("class", "dot"); dot.setAttribute("data-i", i); dot.setAttribute("data-s", q);
+        R.nodes[q] = { g: ng, dot: dot, state: "", c: null };
+      }
+      r.frames.forEach(function (ev, k) {
+        if (ev.type !== "worker_killed") return;
+        var t = S("text", { "class": "kx", x: x(ev.seq - .5), y: y(i) + 4, "text-anchor": "middle", "font-size": 12, "font-weight": 700 }, R.g);
+        t.textContent = "✕";
+        R.kills.push({ el: t, frame: k });
+      });
+      G.runs.push(R);
+    });
+    G.ring = S("circle", { "class": "ring", cx: 0, cy: 0, r: rad + 4.5 }, svg);
+  }
+
+  function nodeState(st, q, e) {
+    var s = st.steps[q];
+    if (s && s.committed) return ["done", e.worker_id];
+    var a = s && s.attempts[s.attempts.length - 1];
+    if (a && a.state === "running") return ["running", a.worker];
+    if (st.owner && st.claim === q) return ["claimed", st.owner];
+    if (a && a.state === "lost") return ["lost", a.worker];
+    return ["", null];
+  }
+
+  function updateGraph(st, sel) {
+    REC.runs.forEach(function (r, i) {
+      var R = G.runs[i], on = r === cur, top = -1;
+      setCls(R.g, "on", on);
+      for (var q = R.from; q <= R.last; q++) {
+        var n = R.nodes[q], e = r.journal[q], ns = on ? nodeState(st, q, e) : ["done", e.worker_id];
+        if (ns[0]) top = q;
+        if (ns[1] !== n.c) { n.c = ns[1]; if (ns[1]) n.dot.style.setProperty("--c", wcolor(ns[1])); }
+        if (ns[0] !== n.state) { n.state = ns[0]; n.dot.setAttribute("class", "dot" + (ns[0] ? " " + ns[0] : "")); }
+      }
+      if (R.prog) {
+        var p = on ? Math.max(0, (top - R.from) / (R.last - R.from)) : 1;
+        if (p !== R.p) { R.p = p; R.prog.style.strokeDashoffset = 1 - p; }
+      }
+      R.kills.forEach(function (k) { setCls(k.el, "show", !on || k.frame <= frame); });
+    });
+    var row = sel === null ? -1 : (cur.isFork && sel < cur.forkSeq ? 0 : cur.index);
+    if (row >= 0 && G.runs[row].nodes[sel]) {
+      G.ring.style.transform = "translate(" + G.x(sel) + "px," + G.y(row) + "px)";
+      setCls(G.ring, "show", true);
+    } else setCls(G.ring, "show", false);
+  }
+
+  // ---- journal list: keyed rows, updated in place, appended as they happen ----
+  var rows = {}, activeRow = null, followTail = false;
+
+  function noteHTML(n) {
+    var ev = n.ev, d = ev.data || {};
+    if (n.kind === "kill") return "<b>" + ev.worker_id + " killed</b> mid-step. Its lease (fence " + ev.fence + ") is orphaned.<small>Nothing is cleaned up. The run waits for the lease to expire.</small>";
+    if (n.kind === "takeover") return "<b>" + ev.worker_id + " takes over</b> · fence " + (ev.fence - 1) + " → " + ev.fence + "<small>Resumes at step " + ev.seq + " from the journal. A late write from " + esc(d.previous_owner) + " would now be rejected.</small>";
+    if (n.kind === "dedupe") return "<b>Same idempotency key, same refund.</b><small>The payment service returned the original result. Delivered twice, applied once.</small>";
+    return ev.worker_id + " restarted as a new process.<small>It has nothing to resume. The run is owned under a higher fence.</small>";
+  }
+  var glyph = { kill: "✕", takeover: "⇄", dedupe: "≡", restart: "↻" };
+  function note(n) { return { key: "n" + n.frame, cls: "note" + (n.kind === "kill" ? " bad" : ""), g: glyph[n.kind], html: noteHTML(n) }; }
+
+  // The rows the journal should show for a state, in the order things happened.
+  function wantedRows(st, sel) {
+    var out = [];
+    if (!st.order.length) out.push({ key: "empty", cls: "empty", html: "No steps yet. The run is waiting for a worker to lease it." });
     st.order.forEach(function (seq) {
       var s = st.steps[seq], e = cur.journal[seq];
-      if (cur.isFork && seq === cur.forkSeq) html.push("<li class='note' data-g='⑂'><b>The journal diverges here.</b><small>Steps 0–" + (seq - 1) + " above are the original's rows, read by reference. From step " + seq + " this fork writes its own.</small></li>");
+      if (cur.isFork && seq === cur.forkSeq) out.push({ key: "diverge", cls: "note", g: "⑂", html: "<b>The journal diverges here.</b><small>Steps 0–" + (seq - 1) + " above are the original's rows, read by reference. From step " + seq + " this fork writes its own.</small>" });
       var eff = e.kind === "tool" ? effectOf[e.name] : "";
       var effTag = eff && eff !== "pure" ? "<span class='tag cls" + (eff === "external" ? " ext" : "") + "'>" + eff + "</span>" : "";
-      var row = function (cls, worker, name, sum, tail) {
-        return "<li><button type='button' class='step " + e.kind + cls + "' style='--wc:" + wcolor(worker) + "' data-seq='" + seq + "' aria-current='" + (seq === sel) + "'>" +
-          "<span class='seq'>" + seq + "</span><span class='k'></span>" +
-          "<span class='body'><div class='name'>" + name + "</div><div class='sum'>" + sum + "</div></span>" +
-          "<span class='meta'>" + effTag + (worker ? "<span class='tag w'>" + worker + "</span>" : "") + tail + "</span></button></li>";
+      var row = function (key, cls, worker, name, sum, tail) {
+        out.push({ key: key, step: true, seq: seq, cls: "step " + e.kind + cls, worker: worker, name: name, sum: sum, cur: seq === sel,
+          meta: effTag + (worker ? "<span class='tag w'>" + worker + "</span>" : "") + tail });
       };
-      // What happened at this step, in the order it happened: attempts that
-      // died, the kill, the takeover, then the attempt that made it.
-      var live = null;
-      s.attempts.forEach(function (at) {
-        if (at.state === "lost") html.push(row(" lost", at.worker, esc(e.name), "attempt lost: " + at.worker + " was killed before the step was journaled", ""));
-        else live = at;
+      // attempts that died, the kill, the takeover, then the attempt that made it
+      var live = null, liveIdx = "c";
+      s.attempts.forEach(function (at, idx) {
+        if (at.state === "lost") row("a" + seq + "." + idx, " lost", at.worker, esc(e.name), "attempt lost: " + at.worker + " was killed before the step was journaled", "");
+        else { live = at; liveIdx = idx; }
       });
-      st.notes.forEach(function (n) { if (n.at === seq && n.kind === "kill") html.push(noteHTML(cur, n)); });
-      st.notes.forEach(function (n) { if (n.at === seq && n.kind === "takeover") html.push(noteHTML(cur, n)); });
+      st.notes.forEach(function (n) { if (n.at === seq && n.kind === "kill") out.push(note(n)); });
+      st.notes.forEach(function (n) { if (n.at === seq && n.kind === "takeover") out.push(note(n)); });
       if (s.committed) {
         var a = action(e), name, sum, differs = false;
-        if (e.kind === "model") { name = esc(e.name) + " <span class='arrow'>→</span> " + (a.finish ? "finish" : esc(a.tool)); sum = esc(a.thought || ""); }
-        else { name = esc(e.name); sum = esc(summary(e)); }
+        if (e.kind === "model") { name = esc(e.name) + " <span class='arrow'>→</span> " + (a.finish ? "finish" : esc(a.tool)); sum = a.thought || ""; }
+        else { name = esc(e.name); sum = summary(e); }
         if (cur.isFork && !s.inherited) { var o = root.journal[seq]; differs = !o || JSON.stringify([o.name, o.result]) !== JSON.stringify([e.name, e.result]); }
-        html.push(row(s.inherited ? " inherited" : "", e.worker_id, name, sum,
-          (differs ? "<span class='tag ne cls' title='Differs from the original run at this step'>≠ original</span>" : "") + "<span class='tag fence'>f" + e.fence + "</span>"));
+        row("a" + seq + "." + liveIdx, s.inherited ? " inherited" : "", e.worker_id, name, sum,
+          (differs ? "<span class='tag ne cls' title='Differs from the original run at this step'>≠ original</span>" : "") + "<span class='tag fence'>f" + e.fence + "</span>");
       } else if (live) {
-        html.push(row(" running", live.worker, esc(e.name), e.kind === "model" ? "thinking…" : "executing…", ""));
+        row("a" + seq + "." + liveIdx, " running", live.worker, esc(e.name), e.kind === "model" ? "thinking…" : "executing…", "");
       }
-      st.notes.forEach(function (n) { if (n.at === seq && (n.kind === "dedupe" || n.kind === "restart")) html.push(noteHTML(cur, n)); });
+      st.notes.forEach(function (n) { if (n.at === seq && (n.kind === "dedupe" || n.kind === "restart")) out.push(note(n)); });
       if (!cur.isFork && st.completed && s.committed) {
         var here = REC.runs.filter(function (r) { return r.isFork && r.forkSeq === seq + 1; });
-        if (here.length) html.push("<li class='forkpt'>forked after this step" + here.map(function (r) {
+        if (here.length) out.push({ key: "fp" + seq, cls: "forkpt", html: "forked after this step" + here.map(function (r) {
           return "<button type='button' class='forkbtn' data-i='" + r.index + "'>view fork " + (r.index + 1) + ": " + esc(r.label.replace(/^Fork at step \d+ → /, "")) + "</button>";
-        }).join("") + "</li>");
+        }).join("") });
       }
     });
-    st.notes.forEach(function (n) { if (n.at === null) html.push(noteHTML(cur, n)); });
-    if (cur.isFork && st.order.length === cur.forkSeq && cur.forkSeq > 0) html.push("<li class='note' data-g='⑂'><b>The journal diverges here.</b><small>Everything above is inherited. The fork has not executed anything yet.</small></li>");
-    $("steps").innerHTML = html.join("");
+    st.notes.forEach(function (n) { if (n.at === null) out.push(note(n)); });
+    if (cur.isFork && st.order.length === cur.forkSeq && cur.forkSeq > 0) out.push({ key: "diverge", cls: "note", g: "⑂", html: "<b>The journal diverges here.</b><small>Everything above is inherited. The fork has not executed anything yet.</small>" });
+    return out;
   }
 
+  function makeRow(d) {
+    var li = document.createElement("li");
+    li._key = d.key;
+    if (d.step) {
+      li.innerHTML = "<button type='button' class='step' data-seq='" + d.seq + "' aria-current='false'><span class='seq'>" + d.seq + "</span><span class='k'></span>" +
+        "<span class='body'><span class='name'></span><span class='sum'></span></span><span class='meta'></span></button>";
+      li._b = li.firstChild; li._body = li._b.children[2]; li._name = li._body.children[0]; li._sum = li._body.children[1]; li._meta = li._b.children[3];
+    }
+    return li;
+  }
+  function updateRow(li, d, fresh) {
+    if (!d.step) {
+      if (li._cls !== d.cls) { li._cls = d.cls; li.className = d.cls + (li.classList.contains("enter") ? " enter" : ""); }
+      if (d.g && li._g !== d.g) { li._g = d.g; li.setAttribute("data-g", d.g); }
+      if (li._html !== d.html) { li._html = d.html; li.innerHTML = d.html; }
+      return;
+    }
+    var b = li._b, changed = false;
+    if (li._cls !== d.cls) { li._cls = d.cls; b.className = d.cls; }
+    if (li._w !== d.worker) { li._w = d.worker; b.style.setProperty("--wc", wcolor(d.worker)); }
+    if (li._nameS !== d.name) { li._nameS = d.name; li._name.innerHTML = d.name; changed = true; }
+    if (li._sumS !== d.sum) { li._sumS = d.sum; li._sum.textContent = d.sum; changed = true; }
+    if (li._metaS !== d.meta) { li._metaS = d.meta; li._meta.innerHTML = d.meta; }
+    if (li._cur !== d.cur) { li._cur = d.cur; b.setAttribute("aria-current", String(d.cur)); }
+    if (changed && !fresh) li._body.classList.add("upd");
+  }
+  function updateSteps(st, sel, animate) {
+    var list = $("steps"), want = wantedRows(st, sel), cursor = list.firstChild, keep = {};
+    activeRow = null;
+    want.forEach(function (d) {
+      var li = rows[d.key], fresh = !li;
+      if (fresh) { li = rows[d.key] = makeRow(d); if (animate) li.className = "enter"; list.insertBefore(li, cursor); }
+      else if (li === cursor) cursor = cursor.nextSibling;
+      else list.insertBefore(li, cursor);
+      keep[d.key] = 1;
+      updateRow(li, d, fresh);
+      if (d.step && d.cur) activeRow = li;
+    });
+    while (cursor) { var nx = cursor.nextSibling; delete rows[cursor._key]; list.removeChild(cursor); cursor = nx; }
+    // follow the tail when the selected step is the newest one
+    followTail = pinned === null && st.order.length > 0 && sel === st.order[st.order.length - 1];
+  }
+  // Runs at the start of the next animation frame, when layout is already
+  // clean, so reading positions here does not force a reflow.
+  function followScroll() {
+    var list = $("steps"), el = activeRow;
+    if (!el || !el.parentNode) return;
+    var topEdge = el.offsetTop, bot = followTail ? list.scrollHeight : topEdge + el.offsetHeight;
+    var vt = list.scrollTop, vh = list.clientHeight, target = null;
+    if (bot > vt + vh - 4) target = bot - vh + (followTail ? 0 : 10);
+    if (topEdge < (target === null ? vt : target) + 4) target = Math.max(0, topEdge - 10);
+    if (target !== null && Math.abs(target - vt) > 1) list.scrollTo({ top: target, behavior: scrollSmooth && !reduced ? "smooth" : "auto" });
+  }
+  $("steps").addEventListener("animationend", function (ev) {
+    var n = ev.animationName, t = ev.target;
+    if (n === "rowin") t.classList.remove("enter");
+    else if (n === "upd") t.classList.remove("upd");
+    else if (n === "flash") t.classList.remove("hit");
+  });
+  $("graph").addEventListener("animationend", function (ev) {
+    if (ev.animationName === "hit") ev.target.classList.remove("hit");
+    else if (ev.animationName === "draw") ev.target.classList.remove("draw");
+  });
+
+  // ---- step detail: a fixed shell with two layers that cross-fade ----
   function json(v) {
     return esc(JSON.stringify(v, null, 2))
       .replace(/(&quot;(?:[^&]|&(?!quot;))*&quot;)(\s*:)?/g, function (m, s, colon) { return colon ? "<span class='key'>" + s + "</span>" + colon : "<span class='s'>" + s + "</span>"; })
@@ -480,9 +673,8 @@ details.about li { margin: 3px 0; }
       .replace(/(:\s)(-?\d+(?:\.\d+)?)/g, "$1<span class='n'>$2</span>");
   }
 
-  function renderDetail() {
-    var st = stateAt(cur, frame), seq = selectedSeq(), box = $("detail");
-    if (seq === null) { box.innerHTML = "<p class='muted' style='margin:0'>Press play, or pick a step.</p>"; return; }
+  function detailHTML(st, seq) {
+    if (seq === null) return "<p class='muted' style='margin:0'>Press play, or pick a step.</p>";
     var s = st.steps[seq], e = cur.journal[seq], h = [];
     var eff = e.kind === "tool" ? effectOf[e.name] : null;
     h.push("<h3>Step " + seq + " · " + (e.kind === "model" ? "model call" : "tool call") + " · " + esc(e.name) + "</h3>");
@@ -524,77 +716,148 @@ details.about li { margin: 3px 0; }
         return "<li><span style='color:" + wcolor(a.worker) + "'>" + a.worker + "</span><span class='muted'>fence " + a.fence + "</span><span class='muted'>started " + clock(a.started) + "</span>" + tail + "</li>";
       }).join("") + "</ul>");
     }
-    box.innerHTML = h.join("");
+    return h.join("");
   }
 
-  function renderOutcomes() {
-    var ro = root.run.output || {};
-    $("outcomes").innerHTML = REC.runs.map(function (r, i) {
-      var o = r.run.output || {}, d = function (k, txt) { return r !== root && o[k] !== ro[k] ? "<span class='diff'>" + txt + "</span>" : txt; };
-      var shares = r.isFork ? "steps 0–" + (r.forkSeq - 1) : "none";
-      var input = r.run.input.operator_override ? " + override" : "";
-      return "<tr class='" + (r === cur ? "cur" : "") + "'><td><button type='button' class='lnk' data-i='" + i + "'>" + (i + 1) + " · " + (r.isFork ? "fork at step " + r.forkSeq : "original") + "</button></td>" +
-        "<td class='m' data-l='Model'>" + esc(r.run.model) + input + "</td><td class='m' data-l='Shares'>" + shares + "</td>" +
-        "<td class='num' data-l='Refunded'>" + d("refunded_cents", usd(o.refunded_cents || 0)) + "</td><td class='m' data-l='Outcome'>" + d("decision", esc(o.decision || "")) + (o.pending_review_cents ? " <span class='muted'>(" + usd(o.pending_review_cents) + " to review)</span>" : "") + "</td>" +
-        "<td class='m' data-l='Risk checked'>" + d("risk_checked", o.risk_checked ? "yes" : "no") + "</td><td class='m' data-l='Ledger'>" + d("ledger_posted", o.ledger_posted ? "posted" : "not posted") + "</td></tr>";
-    }).join("");
+  var dLayers = [].slice.call($("detail").children), dOn = 0, dHTML = null;
+  function updateDetail(st, sel) {
+    var html = detailHTML(st, sel);
+    if (html === dHTML) return;
+    dHTML = html;
+    var next = 1 - dOn;
+    dLayers[next].innerHTML = "<div class='dscroll'>" + html + "</div>"; // a new scroller starts at the top
+    dLayers[next].classList.add("on");
+    dLayers[dOn].classList.remove("on");
+    dOn = next;
   }
 
-  function renderTransport() {
-    var n = cur.frames.length - 1, ev = cur.frames[frame], c = caption(cur, ev);
-    var sc = $("scrub");
-    sc.max = n; sc.value = frame; sc.style.setProperty("--p", (n ? frame / n * 100 : 0) + "%");
+  // ---- caption: one element per frame of the run, stacked, cross-faded ----
+  var capEls = [], capOn = -1;
+  function buildCaptions() {
+    var box = $("caption"), html = "<div class='badlayer'></div>";
+    cur.frames.forEach(function (ev) { html += "<div class='cap'><span class='ts'>" + clock(ev.at) + "</span>" + caption(cur, ev).html + "</div>"; });
+    box.innerHTML = html;
+    capEls = [].slice.call(box.querySelectorAll(".cap"));
+    capOn = -1;
+  }
+
+  function setThumb(p) {
+    $("fill").style.transform = "scaleX(" + p + ")";
+    $("thumbrail").style.transform = "translateX(" + (p * 100) + "%)";
+  }
+  var lblNow = null;
+  function updateTransport(mode) {
+    var n = cur.frames.length - 1, ev = cur.frames[frame], sc = $("scrub");
+    if (+sc.max !== n) sc.max = n;
+    if (+sc.value !== frame) sc.value = frame;
     sc.setAttribute("aria-valuetext", "event " + (frame + 1) + " of " + (n + 1));
     $("count").textContent = (frame + 1) + " / " + (n + 1);
-    var cap = $("caption");
-    cap.className = "caption" + (c.bad ? " bad" : "");
-    cap.innerHTML = "<span class='ts'>" + clock(ev.at) + "</span>" + c.html;
-    var atEnd = frame >= n;
-    $("play").innerHTML = playing ? "<svg viewBox='0 0 12 12'><rect x='2' y='1' width='3' height='10'/><rect x='7' y='1' width='3' height='10'/></svg>Pause"
-      : "<svg viewBox='0 0 12 12'><path d='M2.5 1v10l8-5z'/></svg>" + (atEnd ? "Replay" : "Play");
-    $("play").setAttribute("aria-label", playing ? "Pause playback" : atEnd ? "Replay from the start" : "Play the recording");
+    if (capOn !== frame) {
+      if (capEls[capOn]) capEls[capOn].classList.remove("on");
+      capEls[frame].classList.add("on"); capOn = frame;
+      setCls($("caption"), "bad", ev.type === "worker_killed");
+      $("live").textContent = capEls[frame].textContent;
+    }
+    // between frames the clock moves the thumb; otherwise it glides to the frame
+    var clocked = playing && !reduced;
+    setCls(sc.parentNode, "glide", !clocked && mode !== "snap");
+    if (!clocked) setThumb(n ? frame / n : 0);
+    var atEnd = frame >= n, lbl = playing ? "Pause" : atEnd ? "Replay" : "Play";
+    if (lbl !== lblNow) {
+      lblNow = lbl;
+      $("playlbl").textContent = lbl;
+      setCls($("play"), "is-playing", playing);
+      $("play").setAttribute("aria-label", playing ? "Pause playback" : atEnd ? "Replay from the start" : "Play the recording");
+    }
   }
 
-  function render() { renderBranches(); renderGraph(); renderTransport(); renderSteps(); renderDetail(); renderOutcomes(); }
+  // mode: "live" (the clock advanced), "step" (a deliberate jump, animated),
+  // "snap" (dragging the scrubber: everything lands at once).
+  function render(mode) {
+    mode = mode || "step";
+    setCls(docEl, "snap", mode === "snap");
+    var st = stateAt(cur, frame), sel = selectedSeq(st);
+    updateRunFlags();
+    updateGraph(st, sel);
+    updateTransport(mode);
+    updateSteps(st, sel, mode !== "snap");
+    updateDetail(st, sel);
+    if (mode === "live" && cur.frames[frame].type === "worker_killed") killBeat(cur.frames[frame]);
+    scrollSmooth = mode !== "snap";
+    scrollPending = true;
+    kick();
+  }
+
+  // The kill gets one clear beat: the node is knocked, the ✕ lands, the lost
+  // attempt flashes. The clock then holds before the takeover.
+  function killBeat(ev) {
+    var n = G.runs[cur.index].nodes[ev.seq];
+    if (n) n.g.classList.add("hit");
+    for (var k in rows) if (rows[k]._b && rows[k]._cls && rows[k]._cls.indexOf(" lost") > 0 && +rows[k]._b.dataset.seq === ev.seq) rows[k]._b.classList.add("hit");
+  }
 
   // ---- control ----
-  function stop() { playing = false; if (timer) { clearTimeout(timer); timer = null; } }
-  function schedule() {
-    if (!playing) return;
-    if (frame >= cur.frames.length - 1) { stop(); render(); return; }
-    var a = Date.parse(cur.frames[frame].at), b = Date.parse(cur.frames[frame + 1].at);
-    var wait = Math.max(170, Math.min(1500, (b - a) * .5)) / speed;
-    if (cur.frames[frame].type === "worker_killed") wait = 2200 / speed; // let the kill sink in
-    timer = setTimeout(function () { frame++; pinned = null; render(); schedule(); }, wait);
+  function waitFor(f) {
+    if (f >= cur.frames.length - 1) return 0;
+    if (cur.frames[f].type === "worker_killed") return 2200; // let the kill sink in
+    var a = Date.parse(cur.frames[f].at), b = Date.parse(cur.frames[f + 1].at);
+    return Math.max(170, Math.min(1500, (b - a) * .5));
   }
-  function play() { if (frame >= cur.frames.length - 1) frame = 0; pinned = null; playing = true; render(); schedule(); }
-  function go(f) { stop(); frame = Math.max(0, Math.min(cur.frames.length - 1, f)); pinned = null; render(); }
+  function kick() { if (!rafId) rafId = requestAnimationFrame(tick); }
+  function tick(now) {
+    rafId = 0;
+    if (scrollPending) { scrollPending = false; followScroll(); } // reads first
+    if (!playing) return;
+    elapsed += Math.max(0, Math.min(100, now - lastNow)); lastNow = now;
+    var n = cur.frames.length - 1;
+    if (elapsed >= wait) {
+      frame++; pinned = null; elapsed = 0;
+      if (frame >= n) { frame = n; playing = false; render("live"); return; }
+      wait = waitFor(frame);
+      render("live");
+    }
+    if (!reduced) setThumb(n ? (frame + elapsed / wait) / n : 0);
+    kick();
+  }
+  function stop() { playing = false; }
+  function play() {
+    if (frame >= cur.frames.length - 1) frame = 0;
+    pinned = null; playing = true; elapsed = 0; wait = waitFor(frame); lastNow = performance.now();
+    render("step");
+  }
+  function go(f, mode) { stop(); frame = Math.max(0, Math.min(cur.frames.length - 1, f)); pinned = null; render(mode); }
   function frameForStep(run, seq) {
     for (var k = 0; k < run.frames.length; k++) if (run.frames[k].type === "step_committed" && run.frames[k].seq === seq) return k;
     return 0;
   }
+  function setRun(i) {
+    if (cur === REC.runs[i]) return;
+    cur = REC.runs[i];
+    buildCaptions();
+    var R = G.runs[i]; if (R.curve) R.curve.classList.add("draw"); // the fork's edge draws in
+  }
   function selectRun(i, autoplay) {
-    stop(); cur = REC.runs[i]; pinned = null;
+    stop(); setRun(i); pinned = null;
     if (autoplay && !reduced) { frame = 0; play(); } else { frame = cur.frames.length - 1; render(); }
   }
 
   $("play").addEventListener("click", function () { if (playing) { stop(); render(); } else play(); });
   $("prev").addEventListener("click", function () { go(frame - 1); });
   $("next").addEventListener("click", function () { go(frame + 1); });
-  $("scrub").addEventListener("input", function () { go(+this.value); });
+  $("scrub").addEventListener("input", function () { go(+this.value, "snap"); });
+  $("scrub").addEventListener("change", function () { docEl.classList.remove("snap"); });
   $("branches").addEventListener("click", function (ev) { var b = ev.target.closest(".branch"); if (b) { selectRun(+b.dataset.i, true); focusBranch(+b.dataset.i); } });
   $("outcomes").addEventListener("click", function (ev) { var b = ev.target.closest(".lnk"); if (b) { selectRun(+b.dataset.i, true); focusBranch(+b.dataset.i); } });
-  function focusBranch(i) { var b = $("branches").children[i]; if (b) b.focus({ preventScroll: true }); }
+  function focusBranch(i) { var b = branchEls[i]; if (b) b.focus({ preventScroll: true }); }
   $("steps").addEventListener("click", function (ev) {
     var f = ev.target.closest(".forkbtn");
     if (f) { selectRun(+f.dataset.i, true); focusBranch(+f.dataset.i); return; }
     var b = ev.target.closest(".step"); if (!b) return;
     stop(); pinned = +b.dataset.seq; render();
-    var again = $("steps").querySelector("[data-seq='" + pinned + "']"); if (again) again.focus({ preventScroll: true });
   });
   $("graph").addEventListener("click", function (ev) {
     var d = ev.target.closest(".dot"); if (!d) return;
-    var i = +d.dataset.i, s = +d.dataset.s; stop(); cur = REC.runs[i];
+    var i = +d.dataset.i, s = +d.dataset.s; stop(); setRun(i);
     frame = (cur.isFork && s < cur.forkSeq) ? 0 : frameForStep(cur, s); pinned = s; render();
   });
   document.addEventListener("keydown", function (ev) {
@@ -606,7 +869,12 @@ details.about li { margin: 3px 0; }
     else if (ev.key === "ArrowLeft") { ev.preventDefault(); go(frame - 1); }
     else if (/^[1-9]$/.test(ev.key) && REC.runs[+ev.key - 1]) selectRun(+ev.key - 1, true);
   });
-  var rz; window.addEventListener("resize", function () { clearTimeout(rz); rz = setTimeout(renderGraph, 80); });
+  var rz; window.addEventListener("resize", function () {
+    clearTimeout(rz);
+    rz = setTimeout(function () { buildGraph(); var st = stateAt(cur, frame); docEl.classList.add("snap"); updateGraph(st, selectedSeq(st)); requestAnimationFrame(function () { docEl.classList.remove("snap"); }); }, 80);
+  });
+
+  buildBranches(); buildOutcomes(); buildGraph(); buildCaptions();
 
   // ---- static bits ----
   var tk = root.run.input;
