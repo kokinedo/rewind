@@ -330,4 +330,16 @@ func (s *Store) RecordEvent(_ context.Context, ev core.Event) error {
 	return nil
 }
 
+// ExpireLeases makes every current lease expired, as if its TTL had passed.
+// For tests that need a takeover without waiting.
+func (s *Store) ExpireLeases() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, r := range s.runs {
+		if r.LeaseOwner != "" {
+			r.LeaseExpiresAt = time.Time{}
+		}
+	}
+}
+
 var _ core.Store = (*Store)(nil)

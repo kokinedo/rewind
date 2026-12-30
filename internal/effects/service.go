@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/kokinedo/rewind/internal/agent"
 	"github.com/kokinedo/rewind/internal/core"
 )
 
@@ -151,4 +152,20 @@ func (m *MemStorage) List(_ context.Context) ([]Record, error) {
 	out := append([]Record(nil), m.recs...)
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out, nil
+}
+
+// InProcess calls a Service directly, with no network. It satisfies
+// agent.EffectClient and is used by unit tests.
+type InProcess struct{ Svc *Service }
+
+// Do applies the effect and returns its response.
+func (c InProcess) Do(ctx context.Context, kind, idemKey string, payload json.RawMessage) (json.RawMessage, error) {
+	rec, _, err := c.Svc.Apply(ctx, kind, idemKey, payload)
+	if errors.Is(err, ErrKeyReuse) || errors.Is(err, ErrBadRequest) {
+		return nil, &agent.PermanentError{Msg: err.Error()}
+	}
+	if err != nil {
+		return nil, err
+	}
+	return rec.Response, nil
 }
