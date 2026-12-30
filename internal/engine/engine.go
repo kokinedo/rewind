@@ -36,10 +36,21 @@ func DefaultConfig() Config {
 
 // Hooks let tests and the chaos harness observe or perturb the engine.
 type Hooks struct {
-	// Gate is called at named points ("heartbeat", "before_tool",
-	// "before_commit"). The chaos worker uses it to freeze the whole process
-	// past its lease, which is how real zombie writers are produced.
-	Gate func(ctx context.Context, point string, l core.Lease)
+	// Gate is called at named points. The chaos worker uses it to freeze
+	// the whole process past its lease, which is how real zombie writers are
+	// produced; the demo recorder uses it to hold a step open long enough to
+	// kill the worker inside it.
+	Gate func(ctx context.Context, p GatePoint)
+}
+
+// GatePoint identifies where in a step a Gate call happens.
+type GatePoint struct {
+	// Point is "heartbeat", "before_tool" or "before_commit".
+	Point string
+	Lease core.Lease
+	Seq   int
+	// Name is the tool or model name of the step ("" for heartbeats).
+	Name string
 }
 
 // Engine runs agent steps. All fields are read-only after construction.
@@ -62,9 +73,9 @@ func (e *Engine) logf(format string, args ...any) {
 	}
 }
 
-func (e *Engine) gate(ctx context.Context, point string, l core.Lease) {
+func (e *Engine) gate(ctx context.Context, point string, l core.Lease, seq int, name string) {
 	if e.Hooks.Gate != nil {
-		e.Hooks.Gate(ctx, point, l)
+		e.Hooks.Gate(ctx, GatePoint{Point: point, Lease: l, Seq: seq, Name: name})
 	}
 }
 
@@ -255,7 +266,7 @@ func (e *Engine) modelStep(ctx context.Context, l core.Lease, run core.Run, jour
 	if act.Finish {
 		done = &core.Completion{Output: act.Output}
 	}
-	e.gate(ctx, "before_commit", l)
+	e.gate(ctx, "before_commit", l, seq, run.Model)
 	if err := e.Store.Append(ctx, l, entry, nil, done); err != nil {
 		return core.Entry{}, false, fmt.Errorf("commit model step %d: %w", seq, err)
 	}
@@ -273,7 +284,7 @@ func (e *Engine) toolStep(ctx context.Context, l core.Lease, run core.Run, seq i
 	call := core.ToolCall{RunID: run.ID, Seq: seq, IdemKey: key, Args: act.Args, Input: run.Input}
 	var res core.ToolResult
 	for attempt := 1; ; attempt++ {
-		e.gate(ctx, "before_tool", l)
+		e.gate(ctx, "before_tool", l, seq, act.Tool)
 		var err error
 		res, err = tool.Execute(ctx, call)
 		if err == nil {
@@ -298,7 +309,13 @@ func (e *Engine) toolStep(ctx context.Context, l core.Lease, run core.Run, seq i
 		Request: core.MustJSON(core.ToolRequestRecord{Tool: act.Tool, Args: act.Args}),
 		Result:  res.Result,
 	}
-	e.gate(ctx, "before_commit", l)
+	if res.Replayed {
+		// The receiver had already applied this key: an earlier attempt of
+		// this step got that far and then died or lost the response.
+		_ = e.Store.RecordEvent(ctx, core.Event{RunID: l.RunID, Seq: seq, Type: core.EvEffectReplayed, WorkerID: l.WorkerID, Fence: l.Fence,
+			Data: core.MustJSON(map[string]any{"tool": act.Tool, "idem_key": key})})
+	}
+	e.gate(ctx, "before_commit", l, seq, act.Tool)
 	if err := e.Store.Append(ctx, l, entry, res.Local, nil); err != nil {
 		return core.Entry{}, false, fmt.Errorf("commit tool step %d: %w", seq, err)
 	}
@@ -328,7 +345,7 @@ func (e *Engine) heartbeat(ctx context.Context, cancel context.CancelCauseFunc, 
 		if e.Clock.Sleep(ctx, e.Cfg.HeartbeatEvery) != nil {
 			return
 		}
-		e.gate(ctx, "heartbeat", l)
+		e.gate(ctx, "heartbeat", l, -1, "")
 		err := e.Store.Heartbeat(ctx, l, e.Cfg.LeaseTTL)
 		if errors.Is(err, core.ErrLeaseLost) {
 			cancel(errLeaseLost)

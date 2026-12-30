@@ -159,13 +159,13 @@ func (m *MemStorage) List(_ context.Context) ([]Record, error) {
 type InProcess struct{ Svc *Service }
 
 // Do applies the effect and returns its response.
-func (c InProcess) Do(ctx context.Context, kind, idemKey string, payload json.RawMessage) (json.RawMessage, error) {
-	rec, _, err := c.Svc.Apply(ctx, kind, idemKey, payload)
+func (c InProcess) Do(ctx context.Context, kind, idemKey string, payload json.RawMessage) (agent.EffectResult, error) {
+	rec, replayed, err := c.Svc.Apply(ctx, kind, idemKey, payload)
 	if errors.Is(err, ErrKeyReuse) || errors.Is(err, ErrBadRequest) {
-		return nil, &agent.PermanentError{Msg: err.Error()}
+		return agent.EffectResult{}, &agent.PermanentError{Msg: err.Error()}
 	}
 	if err != nil {
-		return nil, err
+		return agent.EffectResult{}, err
 	}
-	return rec.Response, nil
+	return agent.EffectResult{Response: rec.Response, Replayed: replayed}, nil
 }

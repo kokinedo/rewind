@@ -28,12 +28,29 @@ type Ticket struct {
 	OperatorOverride string `json:"operator_override,omitempty"`
 }
 
+// SampleTicket is the ticket used by the CLI default, the demo and the tests:
+// a $184.00 damage claim on an order delivered 6 days ago (a $129.00
+// keyboard and a $55.00 mouse) from a customer whose risk score is 83. It is
+// eligible for a refund but over the $100.00 auto-approve limit, so the two
+// scripted models handle it differently.
+func SampleTicket() Ticket {
+	return Ticket{Ticket: "T-1042", Customer: "cus_ada", OrderID: "ord_1977", Reason: "arrived damaged", RequestedCents: 18400}
+}
+
 // EffectClient delivers a side effect to an external system under an
 // idempotency key. A returned error means the outcome is unknown and the
 // call must be retried with the same key. *PermanentError means the receiver
 // rejected the request and retrying will not help.
 type EffectClient interface {
-	Do(ctx context.Context, kind, idemKey string, payload json.RawMessage) (json.RawMessage, error)
+	Do(ctx context.Context, kind, idemKey string, payload json.RawMessage) (EffectResult, error)
+}
+
+// EffectResult is the receiver's answer to an effect delivery.
+type EffectResult struct {
+	Response json.RawMessage
+	// Replayed means the receiver had already applied this key and returned
+	// the response it stored the first time.
+	Replayed bool
 }
 
 // PermanentError is a definitive rejection from an external system.
@@ -86,7 +103,7 @@ var catalog = []OrderItem{
 func LookupOrder(orderID, customer string) Order {
 	h := h64("order", orderID)
 	n := 2 + int(h%2)
-	o := Order{OrderID: orderID, Customer: customer, DeliveredDaysAgo: 2 + int((h>>8)%20)}
+	o := Order{OrderID: orderID, Customer: customer, DeliveredDaysAgo: 2 + int((h>>8)%36)}
 	for i := 0; i < n; i++ {
 		it := catalog[int((h>>(16+8*uint(i)))%uint64(len(catalog)))]
 		o.Items = append(o.Items, it)
@@ -154,7 +171,7 @@ func Tools(fx EffectClient) map[string]core.Tool {
 			if err != nil {
 				return core.ToolResult{}, err
 			}
-			return core.ToolResult{Result: resp}, nil
+			return core.ToolResult{Result: resp.Response, Replayed: resp.Replayed}, nil
 		}
 	}
 	list := []funcTool{

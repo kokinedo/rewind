@@ -171,6 +171,7 @@ const (
 	EvStepStarted    = "step_started"
 	EvStepCommitted  = "step_committed"
 	EvStepRetry      = "step_retry"
+	EvEffectReplayed = "effect_deduplicated"
 	EvFencedRejected = "fenced_write_rejected"
 	EvRunCompleted   = "run_completed"
 	EvRunFailed      = "run_failed"
@@ -318,6 +319,10 @@ type ToolCall struct {
 type ToolResult struct {
 	Result json.RawMessage
 	Local  []LocalEffect
+	// Replayed is set by external tools when the receiver reported that it
+	// had already applied this idempotency key and returned the original
+	// response. It is observability only and is not journaled.
+	Replayed bool
 }
 
 // Tool executes a step. A returned error means "unknown or transient": the

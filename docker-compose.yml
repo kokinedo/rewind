@@ -1,0 +1,17 @@
+# Postgres for rewind. Host port 5441 so it does not collide with a local 5432.
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: rewind-postgres
+    environment:
+      POSTGRES_USER: rewind
+      POSTGRES_PASSWORD: rewind
+      POSTGRES_DB: rewind
+    command: ["postgres", "-c", "max_connections=300"]
+    ports:
+      - "5441:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rewind -d rewind"]
+      interval: 2s
+      timeout: 2s
+      retries: 30

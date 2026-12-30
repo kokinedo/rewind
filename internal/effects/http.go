@@ -135,10 +135,11 @@ type Client struct {
 }
 
 // Do implements agent.EffectClient.
-func (c *Client) Do(ctx context.Context, kind, idemKey string, payload json.RawMessage) (json.RawMessage, error) {
+func (c *Client) Do(ctx context.Context, kind, idemKey string, payload json.RawMessage) (agent.EffectResult, error) {
+	var none agent.EffectResult
 	req, err := http.NewRequestWithContext(ctx, "POST", c.BaseURL+"/v1/effects/"+kind, bytes.NewReader(payload))
 	if err != nil {
-		return nil, err
+		return none, err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Idempotency-Key", idemKey)
@@ -148,20 +149,20 @@ func (c *Client) Do(ctx context.Context, kind, idemKey string, payload json.RawM
 	}
 	resp, err := hc.Do(req)
 	if err != nil {
-		return nil, err // outcome unknown
+		return none, err // outcome unknown
 	}
 	defer resp.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
-		return nil, err
+		return none, err
 	}
 	switch {
 	case resp.StatusCode >= 200 && resp.StatusCode < 300:
-		return body, nil
+		return agent.EffectResult{Response: body, Replayed: resp.Header.Get("Idempotent-Replayed") == "true"}, nil
 	case resp.StatusCode >= 400 && resp.StatusCode < 500:
-		return nil, &agent.PermanentError{Msg: fmt.Sprintf("effect service %d: %s", resp.StatusCode, bytes.TrimSpace(body))}
+		return none, &agent.PermanentError{Msg: fmt.Sprintf("effect service %d: %s", resp.StatusCode, bytes.TrimSpace(body))}
 	}
-	return nil, fmt.Errorf("effect service %d: %s", resp.StatusCode, bytes.TrimSpace(body))
+	return none, fmt.Errorf("effect service %d: %s", resp.StatusCode, bytes.TrimSpace(body))
 }
 
 // List fetches all effect records.

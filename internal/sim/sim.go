@@ -900,7 +900,8 @@ type simEffects struct {
 	w *worker
 }
 
-func (f *simEffects) Do(ctx context.Context, kind, key string, payload json.RawMessage) (json.RawMessage, error) {
+func (f *simEffects) Do(ctx context.Context, kind, key string, payload json.RawMessage) (agent.EffectResult, error) {
+	var none agent.EffectResult
 	s := f.s
 	if s.opt.Bug == BugKeyPerAttempt {
 		key = fmt.Sprintf("%s/%s.%d", key, f.w.id, f.w.incarnation)
@@ -909,37 +910,37 @@ func (f *simEffects) Do(ctx context.Context, kind, key string, payload json.RawM
 	if !s.healing && s.chance(s.r.fxLost) {
 		s.stats.EffectLost++
 		s.tr("%s effect %s %s FAULT request lost", f.w.id, kind, key)
-		return nil, errInjected
+		return none, errInjected
 	}
-	rec, err := s.deliver(kind, key, payload)
+	rec, replayed, err := s.deliver(kind, key, payload)
 	if !s.healing {
 		if s.chance(s.r.fxDupNow) {
 			s.stats.EffectDupNow++
-			_, _ = s.deliver(kind, key, payload) // the network delivered it twice
+			_, _, _ = s.deliver(kind, key, payload) // the network delivered it twice
 		}
 		if s.chance(s.r.fxDupLate) {
 			// A copy of the request is stuck in a queue somewhere and
 			// arrives later, possibly after the run has moved on or ended.
 			s.stats.EffectDupLate++
 			p := append(json.RawMessage(nil), payload...)
-			s.at(s.dur(100*time.Millisecond, 20*time.Second), func() { _, _ = s.deliver(kind, key, p) })
+			s.at(s.dur(100*time.Millisecond, 20*time.Second), func() { _, _, _ = s.deliver(kind, key, p) })
 		}
 	}
 	if err != nil {
 		if errors.Is(err, effects.ErrKeyReuse) || errors.Is(err, effects.ErrBadRequest) {
-			return nil, &agent.PermanentError{Msg: err.Error()}
+			return none, &agent.PermanentError{Msg: err.Error()}
 		}
-		return nil, err
+		return none, err
 	}
 	if !s.healing && s.chance(s.r.fxRespLost) {
 		s.stats.EffectRespLost++
 		s.tr("%s effect %s %s FAULT response lost", f.w.id, kind, key)
-		return nil, errInjected
+		return none, errInjected
 	}
-	return rec.Response, nil
+	return agent.EffectResult{Response: rec.Response, Replayed: replayed}, nil
 }
 
-func (s *Sim) deliver(kind, key string, payload json.RawMessage) (effects.Record, error) {
+func (s *Sim) deliver(kind, key string, payload json.RawMessage) (effects.Record, bool, error) {
 	s.stats.EffectDeliveries++
 	rec, replayed, err := s.fx.Apply(context.Background(), kind, key, payload)
 	if err == nil {
@@ -950,7 +951,7 @@ func (s *Sim) deliver(kind, key string, payload json.RawMessage) (effects.Record
 		}
 	}
 	s.tr("effect %s %s replayed=%v err=%v", kind, key, replayed, err)
-	return rec, err
+	return rec, replayed, err
 }
 
 var _ core.Store = (*simStore)(nil)

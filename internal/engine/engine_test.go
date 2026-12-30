@@ -98,7 +98,7 @@ func (t recTool) Execute(ctx context.Context, call core.ToolCall) (core.ToolResu
 
 type flakyFx struct{ w *world }
 
-func (f flakyFx) Do(ctx context.Context, kind, key string, payload json.RawMessage) (json.RawMessage, error) {
+func (f flakyFx) Do(ctx context.Context, kind, key string, payload json.RawMessage) (agent.EffectResult, error) {
 	resp, err := effects.InProcess{Svc: f.w.svc}.Do(ctx, kind, key, payload)
 	f.w.mu.Lock()
 	lose := f.w.loseResponses > 0
@@ -107,7 +107,7 @@ func (f flakyFx) Do(ctx context.Context, kind, key string, payload json.RawMessa
 	}
 	f.w.mu.Unlock()
 	if lose {
-		return nil, errors.New("response lost")
+		return agent.EffectResult{}, errors.New("response lost")
 	}
 	return resp, err
 }
@@ -127,7 +127,7 @@ func (w *world) engine() *engine.Engine {
 	return &engine.Engine{Store: w.store, Models: models, Tools: tools, Clock: engine.RealClock{}, Spawn: engine.GoSpawner{}, Cfg: cfg}
 }
 
-var ticket = core.MustJSON(agent.Ticket{Ticket: "T-1", Customer: "cus_ada", OrderID: "ord_1", Reason: "arrived damaged", RequestedCents: 18400})
+var ticket = core.MustJSON(agent.SampleTicket())
 
 func (w *world) create(id, model string) {
 	w.t.Helper()
